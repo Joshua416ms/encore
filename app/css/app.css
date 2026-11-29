@@ -231,7 +231,7 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .nav{top:50%;margin-top:-22px}
 .nav.prev{left:max(12px,calc(env(safe-area-inset-left,0px) + 12px))}
 .nav.next{right:max(12px,calc(env(safe-area-inset-right,0px) + 12px))}
-/* z-index 7: above the full-screen album art, lyrics and clock screens (4), so Settings works from every screen */
+/* z-index 7: above the full-screen album art, lyrics and clock screens (3-4), so Settings works from every screen */
 /* Hidden (opacity 0) buttons drop their backdrop blur, so it isn't kept alive over the moving photo. */
 body:not(.ui) .nav,body:not(.ui) .gear,body:not(.ui) .w-size button{-webkit-backdrop-filter:none;backdrop-filter:none}
 .gear{left:50%;margin-left:-22px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:7}
@@ -246,19 +246,19 @@ body.ui .gear,body.ui.has-photos.mode-photos .nav{opacity:1;pointer-events:auto}
 body.ui.mode-photos .w-size:not(.off){opacity:1;pointer-events:auto}
 
 /* ---------- display modes ----------
-   <body class="mode-photos | mode-artwork | mode-player | mode-lyrics | mode-clock"> decides which layer is visible;
-   CSS crossfades them. (Lyrics has its own rule further down.) */
-.art-stage,.player-stage,.clock-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
-  transition:opacity .6s var(--ease),visibility 0s linear .6s}
-body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage{z-index:4;opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
-/* Between two full screens (Album art, Player, Lyrics, Clock), the one you leave drops below (z-index 3) and stays
-   fully opaque while the new one fades in on top of it; only then does it go. Without this, both are half see-through
-   mid-fade and the photo behind them flashes through. Going back to Photos, or to the Clock (see-through, over the
-   photo), the screen simply fades out; held under the Clock it would show through it. */
-body:not(.mode-photos):not(.mode-clock) :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage){
-  transition:opacity 0s linear .6s,visibility 0s linear .6s}
+   <body class="mode-photos | mode-artwork | mode-player | mode-lyrics | mode-clock"> decides which screen is visible.
+   modes.js marks the screen you just left .leaving: it stays on top and fades out, so it dissolves into the new one.
+   Between two screens (body.screen-swap) the new one is already fully there underneath, so the photo never flashes through;
+   coming from Photos it fades in. Every other screen is hidden at once, so a quick run of swipes never shows a screen
+   you swiped past. */
+.art-stage,.player-stage,.clock-stage,.lyrics-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
+  transition:none}   /* "none" also cuts short a fade still running on a screen you swiped past */
 body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage,body.mode-lyrics .lyrics-stage{
-  transition:opacity .6s var(--ease),visibility 0s}
+  opacity:1;visibility:visible;transition:opacity .6s var(--ease)}
+body.screen-swap.mode-artwork .art-stage,body.screen-swap.mode-player .player-stage,
+body.screen-swap.mode-clock .clock-stage,body.screen-swap.mode-lyrics .lyrics-stage{transition:none}
+:is(.art-stage,.player-stage,.clock-stage,.lyrics-stage).leaving{z-index:4;
+  transition:opacity .6s var(--ease),visibility 0s linear .6s}
 .slot,.empty-hint{transition:opacity .5s var(--ease)}
 body:not(.mode-photos) .slot,body:not(.mode-photos) .empty-hint,body:not(.mode-photos) .nav{opacity:0;pointer-events:none}
 body:not(.mode-photos) .slot > *{pointer-events:none}
@@ -528,12 +528,9 @@ a.btn{text-decoration:none}
 .wp-slide.kb .wp-bg{animation:kb-bg 40s ease-in-out infinite alternate}
 
 /* ---------- lyrics mode ---------- */
-.lyrics-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
-  background:linear-gradient(135deg,var(--fill-l,#15161a),var(--fill-r,#050506));
-  transition:opacity .6s var(--ease),visibility 0s linear .6s}
+.lyrics-stage{background:linear-gradient(135deg,var(--fill-l,#15161a),var(--fill-r,#050506))}
 .lyrics-stage::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.5)}
 /* Songs without lyrics have no Lyrics screen at all: main.js moves you to Album art (see "lyrics availability") */
-body.mode-lyrics .lyrics-stage{z-index:4;opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
 .lyrics-view{position:absolute;inset:0 0 72px;overflow:hidden;
   padding-left:max(8vw,calc(env(safe-area-inset-left,0px) + 24px));padding-right:max(8vw,calc(env(safe-area-inset-right,0px) + 24px));
   -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent)}

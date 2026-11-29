@@ -1,13 +1,14 @@
 // Display modes: photos + music widget, full-screen album artwork, player (cover + controls), lyrics (only when turned
 // on AND the song has lyrics), clock.
 // The current mode is a class on <body> (mode-photos / mode-artwork / mode-player / mode-lyrics / mode-clock); CSS
-// shows the layer.
+// shows the layer. The screen you just left gets .leaving (it fades out on top); see "display modes" in app.css.
 // Navigation: horizontal swipe anywhere that isn't a control, or tap a dot. The choice is saved in settings.
 // Vertical swipes are reported to main.js (onVertical): down opens the Spotify screen, up goes to Nightstand.
 // They must start away from the top and bottom edges, where iPadOS has its own gestures (Control Centre, Home).
 // Every change says who made it: "user" (swipe, dot, keyboard) or "auto" (automatic switching), so automatic
 // switching can step back when you choose a screen yourself.
 export const ALL_MODES = ["photos", "artwork", "player", "lyrics", "clock"];
+const STAGE = { artwork: ".art-stage", player: ".player-stage", lyrics: ".lyrics-stage", clock: ".clock-stage" };
 
 // Where a swipe must NOT start: anything you tap or drag on purpose.
 const NO_SWIPE = "button, a, input, select, textarea, label, .bar, #sheet, #connect, .dots, .w-size, #sleepScreen";
@@ -30,6 +31,12 @@ export function createModes({ settings, save, isDragging, hasLyrics, onModeChang
     if (!list.includes(mode)) mode = mode === "lyrics" ? "artwork" : "photos";   // no lyrics → the cover instead
     const from = ALL_MODES.find(m => body.classList.contains("mode-" + m));
     const fly = handoff && from ? handoff.prepare(from, mode) : null;   // measure the cover before the screens swap
+    if (from !== mode) {
+      // Only the screen you just left may still show (fading out on top); any other is hidden at once.
+      document.querySelectorAll(".leaving").forEach(s => s.classList.remove("leaving"));
+      if (STAGE[from]) document.querySelector(STAGE[from]).classList.add("leaving");
+      body.classList.toggle("screen-swap", !!STAGE[from]);   // screen to screen: the new one is there at once underneath
+    }
     for (const m of ALL_MODES) body.classList.toggle("mode-" + m, m === mode);
     fly && fly();
     dots.forEach(d => {
