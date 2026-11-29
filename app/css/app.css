@@ -253,8 +253,9 @@ body.ui.mode-photos .w-size:not(.off){opacity:1;pointer-events:auto}
 body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage{z-index:4;opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
 /* Between two full screens (Album art, Player, Lyrics, Clock), the one you leave drops below (z-index 3) and stays
    fully opaque while the new one fades in on top of it; only then does it go. Without this, both are half see-through
-   mid-fade and the photo behind them flashes through. Going back to Photos, the screen simply fades out. */
-body:not(.mode-photos) :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage){
+   mid-fade and the photo behind them flashes through. Going back to Photos, or to the Clock (see-through, over the
+   photo), the screen simply fades out; held under the Clock it would show through it. */
+body:not(.mode-photos):not(.mode-clock) :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage){
   transition:opacity 0s linear .6s,visibility 0s linear .6s}
 body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage,body.mode-lyrics .lyrics-stage{
   transition:opacity .6s var(--ease),visibility 0s}
