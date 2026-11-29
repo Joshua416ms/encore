@@ -247,10 +247,14 @@ body.ui.mode-photos .w-size:not(.off){opacity:1;pointer-events:auto}
 
 /* ---------- display modes ----------
    <body class="mode-photos | mode-artwork | mode-player | mode-lyrics | mode-clock"> decides which screen is visible.
-   modes.js marks the screen you just left .leaving: it stays on top and fades out, so it dissolves into the new one.
-   Between two screens (body.screen-swap) the new one is already fully there underneath, so the photo never flashes through;
-   coming from Photos it fades in. Every other screen is hidden at once, so a quick run of swipes never shows a screen
-   you swiped past. */
+   A swap is a text hand-off. modes.js marks the screen you just left .leaving and the new one .entering.
+   - Backgrounds: the leaving screen stays on top and its background fades out (0.4 s screen to screen, 0.6 s to Photos).
+     Between two screens (body.screen-swap) the new one is already fully there underneath, so the photo never flashes
+     through; coming from Photos it fades in.
+   - Content (a screen's direct children; .art-fill is background): the old words go first, fast (0.15 s), then the
+     new ones fade and rise in, so the new screen's text never sits on top of the old screen.
+   - Covers (.art-covers, .pl-art) only fade, never move: handoff.js measures them right after the swap.
+   Every other screen is hidden at once, so a quick run of swipes never shows a screen you swiped past. */
 .art-stage,.player-stage,.clock-stage,.lyrics-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
   transition:none}   /* "none" also cuts short a fade still running on a screen you swiped past */
 body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage,body.mode-lyrics .lyrics-stage{
@@ -259,6 +263,20 @@ body.screen-swap.mode-artwork .art-stage,body.screen-swap.mode-player .player-st
 body.screen-swap.mode-clock .clock-stage,body.screen-swap.mode-lyrics .lyrics-stage{transition:none}
 :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage).leaving{z-index:4;
   transition:opacity .6s var(--ease),visibility 0s linear .6s}
+body.screen-swap :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage).leaving{
+  transition:opacity .4s var(--ease),visibility 0s linear .4s}
+.leaving > :not(.art-fill){animation:swap-out .15s ease-in both}
+.entering > :not(.art-fill){animation:swap-in .45s var(--ease) .15s both}
+.leaving > :is(.art-covers,.pl-art){animation-name:swap-fade-out}
+.entering > :is(.art-covers,.pl-art){animation-name:swap-fade-in}
+@keyframes swap-out{to{opacity:0;transform:scale(.985)}}
+@keyframes swap-in{from{opacity:0;transform:translateY(10px) scale(.97)}}
+@keyframes swap-fade-out{to{opacity:0}}
+@keyframes swap-fade-in{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){
+  .leaving > :not(.art-fill){animation-name:swap-fade-out}
+  .entering > :not(.art-fill){animation-name:swap-fade-in}
+}
 .slot,.empty-hint{transition:opacity .5s var(--ease)}
 body:not(.mode-photos) .slot,body:not(.mode-photos) .empty-hint,body:not(.mode-photos) .nav{opacity:0;pointer-events:none}
 body:not(.mode-photos) .slot > *{pointer-events:none}
@@ -269,6 +287,7 @@ body:not(.mode-photos) .slot > *{pointer-events:none}
 .art-fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--fill-l,#000),var(--fill-r,#000))}
 /* The cover is square: it takes the screen's shorter side minus --art-margin on each side. --art-margin is in vmin
    (a percentage of the shorter side), so the spacing adapts to screen size and orientation. Never cropped (contain). */
+.art-covers{position:absolute;inset:0}
 .stage-art{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   width:calc(min(100vw,100vh) - 2 * var(--art-margin));height:calc(min(100vw,100vh) - 2 * var(--art-margin));
   width:calc(min(100dvw,100dvh) - 2 * var(--art-margin));height:calc(min(100dvw,100dvh) - 2 * var(--art-margin));

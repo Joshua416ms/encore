@@ -39,8 +39,10 @@
 <!-- ===== Mode 2: full-screen album artwork (ui/modes.js). Whole cover, never cropped; sides filled with its colours. ===== -->
 <div class="art-stage" id="artStage" aria-label="Album artwork">
   <div class="art-fill" id="artFill"></div>
-  <img class="stage-art" id="stageArtA" alt="">
-  <img class="stage-art" id="stageArtB" alt="">
+  <div class="art-covers">
+    <img class="stage-art" id="stageArtA" alt="">
+    <img class="stage-art" id="stageArtB" alt="">
+  </div>
   <p class="stage-msg" id="stageMsg"></p>
   <!-- Required Spotify attribution; also links to the song on Spotify -->
   <a class="stage-logo" id="stageLogo" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open in Spotify">

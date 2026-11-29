@@ -1,7 +1,8 @@
 // Display modes: photos + music widget, full-screen album artwork, player (cover + controls), lyrics (only when turned
 // on AND the song has lyrics), clock.
 // The current mode is a class on <body> (mode-photos / mode-artwork / mode-player / mode-lyrics / mode-clock); CSS
-// shows the layer. The screen you just left gets .leaving (it fades out on top); see "display modes" in app.css.
+// shows the layer. The screen you just left gets .leaving (its words go, then its background fades out on top) and
+// the new one .entering (its words fade and rise in); see "display modes" in app.css.
 // Navigation: horizontal swipe anywhere that isn't a control, or tap a dot. The choice is saved in settings.
 // Vertical swipes are reported to main.js (onVertical): down opens the Spotify screen, up goes to Nightstand.
 // They must start away from the top and bottom edges, where iPadOS has its own gestures (Control Centre, Home).
@@ -14,6 +15,7 @@ const STAGE = { artwork: ".art-stage", player: ".player-stage", lyrics: ".lyrics
 const NO_SWIPE = "button, a, input, select, textarea, label, .bar, #sheet, #connect, .dots, .w-size, #sleepScreen";
 // Vertical swipes may start on buttons (the Spotify screen is mostly buttons); the click that would follow is cancelled.
 const NO_VSWIPE = "input, select, textarea, .bar, #sheet, #connect, .w-size, .lib-scroll, .sleep-menu, #sleepScreen";
+const ENTER_MS = 700;       // a little longer than the words' entrance in app.css (0.15 s delay + 0.45 s)
 const EDGE_ZONE = 56;       // px at the top and bottom of the screen where vertical swipes may not start
 const MIN_DISTANCE = 60;    // px the finger must travel sideways
 const MAX_TIME = 700;       // ms — a swipe is a quick flick, not a slow drag
@@ -21,7 +23,7 @@ const MAX_TIME = 700;       // ms — a swipe is a quick flick, not a slow drag
 export function createModes({ settings, save, isDragging, hasLyrics, onModeChange, onVertical, isPanelOpen, handoff }) {
   const body = document.body;
   const dots = [...document.querySelectorAll("#dots button")];
-  let swipe = null, swipedAt = 0;
+  let swipe = null, swipedAt = 0, enterTimer = 0;
 
   // Lyrics mode only exists when lyrics are turned on and the current song has some.
   const available = () => ALL_MODES.filter(m => m !== "lyrics" || (settings.lyricsOn && hasLyrics()));
@@ -36,6 +38,7 @@ export function createModes({ settings, save, isDragging, hasLyrics, onModeChang
       document.querySelectorAll(".leaving").forEach(s => s.classList.remove("leaving"));
       if (STAGE[from]) document.querySelector(STAGE[from]).classList.add("leaving");
       body.classList.toggle("screen-swap", !!STAGE[from]);   // screen to screen: the new one is there at once underneath
+      enter(STAGE[mode] && document.querySelector(STAGE[mode]));
     }
     for (const m of ALL_MODES) body.classList.toggle("mode-" + m, m === mode);
     fly && fly();
@@ -46,6 +49,17 @@ export function createModes({ settings, save, isDragging, hasLyrics, onModeChang
     const changed = settings.mode !== mode;
     if (changed) { settings.mode = mode; save(); }
     onModeChange && onModeChange(mode, source, requested);
+  }
+
+  // The new screen's words fade and rise in. The class comes off once that's done, so content that appears later
+  // (e.g. a song loading) doesn't replay the entrance.
+  function enter(stage) {
+    clearTimeout(enterTimer);
+    document.querySelectorAll(".entering").forEach(s => s.classList.remove("entering"));
+    if (!stage) return;
+    void stage.offsetWidth;   // restart the animation if this screen was entering a moment ago
+    stage.classList.add("entering");
+    enterTimer = setTimeout(() => stage.classList.remove("entering"), ENTER_MS);
   }
 
   // No wrap-around (like iPad StandBy): swiping past the last mode does nothing.
