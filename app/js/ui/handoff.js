@@ -1,4 +1,4 @@
-// Cover hand-off between the Album art and Player screens: while the two screens crossfade (0.6 s, in CSS), a copy
+// Cover hand-off between the Album art and Player screens: while the new screen fades in (0.6 s, in CSS), a copy
 // of the cover flies from where it sits on one screen to where it sits on the other. The real covers are hidden
 // (body.handoff) during the flight. The copy uses object-fit:contain, so the cover is never cropped (Spotify rule).
 // Skipped with reduced motion (the crossfade stays). A new mode change during a flight ends it at once.
@@ -43,7 +43,7 @@ export function createHandoff() {
       const anim = el.animate([
         { transform: `translate(${r1.left}px,${r1.top}px)` },
         { transform: `translate(${r2.left}px,${r2.top}px) scale(${r2.width / r1.width})` },
-      ], { duration: 520, easing: OUT, fill: "forwards" });
+      ], { duration: 600, easing: OUT, fill: "forwards" });   // as long as the screens' crossfade
       flight = { el, anim };
       anim.onfinish = () => { if (flight && flight.anim === anim) end(); };
     };

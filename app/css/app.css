@@ -248,9 +248,16 @@ body.ui.mode-photos .w-size:not(.off){opacity:1;pointer-events:auto}
 /* ---------- display modes ----------
    <body class="mode-photos | mode-artwork | mode-player | mode-lyrics | mode-clock"> decides which layer is visible;
    CSS crossfades them. (Lyrics has its own rule further down.) */
-.art-stage,.player-stage,.clock-stage{position:fixed;inset:0;z-index:4;opacity:0;visibility:hidden;
+.art-stage,.player-stage,.clock-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
   transition:opacity .6s var(--ease),visibility 0s linear .6s}
-body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage{opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
+body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage{z-index:4;opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
+/* Between two full screens (Album art, Player, Lyrics, Clock), the one you leave drops below (z-index 3) and stays
+   fully opaque while the new one fades in on top of it; only then does it go. Without this, both are half see-through
+   mid-fade and the photo behind them flashes through. Going back to Photos, the screen simply fades out. */
+body:not(.mode-photos) :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage){
+  transition:opacity 0s linear .6s,visibility 0s linear .6s}
+body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage,body.mode-lyrics .lyrics-stage{
+  transition:opacity .6s var(--ease),visibility 0s}
 .slot,.empty-hint{transition:opacity .5s var(--ease)}
 body:not(.mode-photos) .slot,body:not(.mode-photos) .empty-hint,body:not(.mode-photos) .nav{opacity:0;pointer-events:none}
 body:not(.mode-photos) .slot > *{pointer-events:none}
@@ -270,7 +277,8 @@ body:not(.mode-photos) .slot > *{pointer-events:none}
 .art-stage.plain .stage-art{box-shadow:none}
 .stage-art.on{opacity:1}
 /* Cover hand-off (handoff.js): the flying copy sits above the screens (4); the real covers hide during the flight. */
-.flight{position:fixed;left:0;top:0;z-index:5;transform-origin:0 0;pointer-events:none;border-radius:8px;object-fit:contain}
+.flight{position:fixed;left:0;top:0;z-index:5;transform-origin:0 0;pointer-events:none;border-radius:8px;object-fit:contain;
+  box-shadow:0 24px 70px rgba(0,0,0,.45);will-change:transform}
 body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
 .stage-msg{position:relative;margin:0;padding:0 24px;text-align:center;font-size:17px;font-weight:500;color:var(--fg-2)}
 .stage-msg:empty{display:none}
@@ -317,21 +325,23 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
 .pl-meta.full .pl-title-run{display:inline;animation:none}
 .pl-meta.full .pl-title-copy{display:none}
 .pl-meta.full .pl-artist,.pl-meta.full .pl-album{white-space:normal}
-.pl-bottom{display:flex;flex-direction:column;gap:clamp(14px,2.4vh,26px)}
+/* The controls row is exactly as wide as the position bar, in five equal columns, so the play button sits under the
+   middle of the bar and shuffle / repeat line up with its ends. Sizes follow the bar's width (cqi = 1% of it). */
+.pl-bottom{display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);container-type:inline-size}
 .pl-progress .bar{height:28px}
 .pl-progress .bar-track{height:5px;border-radius:3px;background:rgba(255,255,255,.2)}
 .pl-progress .bar-fill{background:var(--fg)}
 .pl-progress .bar.drag .bar-track{height:8px}
 .pl-progress .times{margin-top:4px;font-size:clamp(13px,1.15vw,16px);color:var(--fg-3)}
 /* five equal columns, so the centres of all five buttons are evenly spaced even though Play is a different size */
-.pl-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center;width:100%;max-width:440px}
-.pl-controls .ctl{width:60px;height:60px}
-.pl-controls .ctl svg{width:34px;height:34px}
-.pl-controls .ctl.extra svg{width:26px;height:26px}
-.pl-controls .ctl.extra.on::after{bottom:6px}
-.pl-controls .ctl .one{top:12px;right:12px;font-size:10px}
-.pl-controls .ctl.play{width:52px;height:52px}
-.pl-controls .ctl.play .glyph{width:14px;height:14px}
+.pl-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center;width:100%}
+.pl-controls .ctl{width:clamp(44px,14cqi,80px);height:clamp(44px,14cqi,80px)}
+.pl-controls .ctl svg{width:55%;height:55%}
+.pl-controls .ctl.extra svg{width:44%;height:44%}
+.pl-controls .ctl.extra.on::after{bottom:10%}
+.pl-controls .ctl .one{top:22%;right:22%;font-size:clamp(9px,2cqi,12px)}
+.pl-controls .ctl.play{width:clamp(52px,16cqi,92px);height:clamp(52px,16cqi,92px)}
+.pl-controls .ctl.play .glyph{width:32%;height:32%}
 .pl-status{margin:0;min-height:1.4em;font-size:14px;line-height:1.4;color:var(--fg-2)}
 .pl-status:empty{visibility:hidden}
 /* Nothing playing / not connected: only the message, centred */
@@ -517,12 +527,12 @@ a.btn{text-decoration:none}
 .wp-slide.kb .wp-bg{animation:kb-bg 40s ease-in-out infinite alternate}
 
 /* ---------- lyrics mode ---------- */
-.lyrics-stage{position:fixed;inset:0;z-index:4;opacity:0;visibility:hidden;
+.lyrics-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
   background:linear-gradient(135deg,var(--fill-l,#15161a),var(--fill-r,#050506));
   transition:opacity .6s var(--ease),visibility 0s linear .6s}
 .lyrics-stage::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.5)}
 /* Songs without lyrics have no Lyrics screen at all: main.js moves you to Album art (see "lyrics availability") */
-body.mode-lyrics .lyrics-stage{opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
+body.mode-lyrics .lyrics-stage{z-index:4;opacity:1;visibility:visible;transition:opacity .6s var(--ease),visibility 0s}
 .lyrics-view{position:absolute;inset:0 0 72px;overflow:hidden;
   padding-left:max(8vw,calc(env(safe-area-inset-left,0px) + 24px));padding-right:max(8vw,calc(env(safe-area-inset-right,0px) + 24px));
   -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent)}

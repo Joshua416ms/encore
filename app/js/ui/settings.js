@@ -40,7 +40,7 @@ export const DEFAULTS = {
   wScale: 1, wPos: "tr", wX: 1, wY: 0,
   wOpacity: 0.38, artOn: true, artSize: 112,
   // Photos (wallSecs: seconds between photos, one of WALL_STOPS)
-  wallCollection: null, wallSecs: 300, wallOrder: "random", bgDim: 0.35, kbOn: true, kbStrength: 0.05,
+  wallCollection: null, wallSecs: 300, wallOrder: "random", bgDim: 0.35, bgBlur: 20, kbOn: true, kbStrength: 0.05,
   // Night mode: "auto" = on a schedule (22:00–07:00), "on", "off"
   nightMode: "auto",
   // Keep the iPad awake while Encore is open (Screen Wake Lock). Nightstand's switch writes this same value.
@@ -49,7 +49,7 @@ export const DEFAULTS = {
 
 // No longer settings: always these values. main.js writes them over whatever was saved, on every start.
 export const FORCED = {
-  wallFade: 2, fgSize: 0.8, bgExtend: true, bgBlur: 20, vignette: 0, wallDim: 0,
+  wallFade: 2, fgSize: 0.8, bgExtend: true, vignette: 0, wallDim: 0,
   infoOn: true, textScale: 1, albumOn: true, controlsOn: false, extrasOn: false, progressOn: false, accent: "white",
   lyricsOn: true, lyricsOffset: 0,
   clockOn: false, dateOn: false, h24: false, clockSize: 1, clockPos: "tl",
@@ -67,9 +67,9 @@ export const REMOVED = ["wallInterval", "wallPaused", "wallByPeriod", "autoMode"
 // Widget sizes that are no longer settings (decided 2026-11-19): always these values.
 export const FIXED = { wWidth: 400, wHeight: 0, wPad: 14, wBlur: 24, artRadius: 8 };
 
-// "Change photo every": the slider moves through these steps (seconds).
-export const WALL_STOPS = [30, 45, 60, 90, 120, 180, 240, 300];
-const secs = v => (v < 60 ? `${v} s` : `${v / 60} min`);
+// "Change photo every": the slider moves through these steps (seconds). 0 = never change the photo by itself.
+export const WALL_STOPS = [0, 30, 45, 60, 90, 120, 180, 240, 300];
+const secs = v => (!v ? "Never" : v < 60 ? `${v} s` : `${v / 60} min`);
 const pct = v => `${Math.round(v * 100)}%`;
 
 export const SCHEMA = {
@@ -77,6 +77,7 @@ export const SCHEMA = {
     { key: "wallSecs", label: "Change photo every", type: "range", stops: WALL_STOPS, fmt: secs },
     { key: "wallOrder", label: "Order", type: "segmented", options: [["random", "Random"], ["sequential", "In order"]] },
     { key: "bgDim", label: "Background darkness", type: "range", min: 0, max: 0.8, step: 0.02, fmt: pct },
+    { key: "bgBlur", label: "Background blur", type: "range", min: 0, max: 60, step: 2, fmt: v => `${v} px` },
     { key: "kbOn", label: "Slow pan and zoom", type: "switch" },
     { key: "kbStrength", label: "Pan and zoom amount", type: "range", min: 0.02, max: 0.1, step: 0.01, fmt: pct },
   ],

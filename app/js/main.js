@@ -45,6 +45,7 @@ const settings = { ...DEFAULTS, ...saved };
 let saveTimer;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => ls.set("encore.settings", JSON.stringify(settings)), 150); };
 // Settings removed 2026-11-23 ("way too many settings"): old keys are forgotten, the rest are always FORCED.
+// (Background blur came back as a slider on 2026-11-28.)
 if (!WALL_STOPS.includes(settings.wallSecs)) settings.wallSecs = 300;
 for (const k of REMOVED) delete settings[k];
 Object.assign(settings, FORCED);
@@ -186,6 +187,7 @@ const modes = createModes({
 });
 
 const WALL_KEYS = ["wallSecs", "wallOrder"];
+let blurTimer;
 const settingsUI = createSettings({
   settings, client, isConnected,
   onChange(key, value) {
@@ -194,6 +196,9 @@ const settingsUI = createSettings({
     layout.apply();
     if (WALL_KEYS.includes(key)) engine.reschedule();
     if (key === "kbOn" || key === "kbStrength") syncCollection(true); // re-show so the new motion applies now
+    // The blur is baked into each photo's background (wallpapers/engine.js), so the photo is re-shown with the new
+    // blur, once the slider rests for a moment (re-baking on every step of a drag would be wasted work).
+    if (key === "bgBlur") { clearTimeout(blurTimer); blurTimer = setTimeout(() => syncCollection(true), 350); }
     if (key === "nightMode") applyNight();
     if (key === "wakeOn") { if (wakeWanted()) requestWake(); else releaseWake(); }
     progress.wake();                                     // e.g. the widget's progress bar was switched on
