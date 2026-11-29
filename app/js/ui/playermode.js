@@ -3,24 +3,16 @@
 // (--fill-l / --fill-r, set by artmode.js), darkened, so it changes with every song.
 // Spotify's design rules: the cover is never cropped, blurred or covered; the Spotify logo is shown and links to the
 // song; truncated song text can be shown in full with a tap. Library access is read-only, so there is no ♥ button.
-import { crossfader, createSeekBar, paintControls, statusMessage } from "./nowplaying.js";
-
-const $ = id => document.getElementById(id);
+import { crossfader, createSeekBar, paintControls, controlsMessage, wireControls, tapForFullText, noTrackMessage } from "./nowplaying.js";
+import { $, spotifyLink } from "../util.js";
 
 export function createPlayerMode({ playback, isPremiumBlocked, clock }) {
   const stage = $("playerStage"), meta = $("plMeta");
-  const cover = crossfader($("plArtA"), $("plArtB"), null, 180);   // colour (from artmode.js) first, cover 180 ms later
+  const cover = crossfader($("plArtA"), $("plArtB"), { delay: 180 });   // colour (from artmode.js) first, cover 180 ms later
   let trackId, swapTimer;
 
-  $("plPlay").onclick = () => playback.togglePlay();
-  $("plNext").onclick = () => playback.next();
-  $("plPrev").onclick = () => playback.previous();
-  $("plShuffle").onclick = () => playback.toggleShuffle();
-  $("plRepeat").onclick = () => playback.cycleRepeat();
-  // Tapping the song text shows it in full (Spotify requires truncated metadata to be viewable).
-  const toggleFull = e => { e.stopPropagation(); meta.classList.toggle("full"); };
-  meta.addEventListener("click", toggleFull);
-  meta.addEventListener("keydown", e => { if (e.key === "Enter") toggleFull(e); });
+  const buttons = wireControls({ play: "plPlay", prev: "plPrev", next: "plNext", shuffle: "plShuffle", repeat: "plRepeat" }, playback);
+  tapForFullText(meta, { stopPropagation: true });
 
   // Long titles scroll sideways on one line. If the title fits, it stands still. The run holds the title twice (the
   // second copy is hidden from screen readers) so each pass ends exactly where the next begins.
@@ -57,11 +49,9 @@ export function createPlayerMode({ playback, isPremiumBlocked, clock }) {
   /** Called whenever the playing item changes. track = normalized track from playback.js, or null. */
   function update(track, connected) {
     stage.classList.toggle("empty", !track);
-    $("plMsg").textContent = !connected ? "Connect Spotify to show what's playing here."
-      : !track ? "Nothing is playing on Spotify."
-      : "";
+    $("plMsg").textContent = noTrackMessage(track, connected, "Connect Spotify to show what's playing here.");
     cover(track ? track.image : null);
-    $("plLogo").href = (track && track.url) || "https://open.spotify.com/";   // url is already checked in playback.js
+    $("plLogo").href = spotifyLink(track);
     const id = track ? track.id : null;
     if (id === trackId) return;
     const apply = () => {
@@ -81,14 +71,10 @@ export function createPlayerMode({ playback, isPremiumBlocked, clock }) {
   function render(state, err) {
     const dev = state && state.device;
     const restricted = !!(dev && dev.restricted), premium = isPremiumBlocked();
-    paintControls({ play: $("plPlay"), prev: $("plPrev"), next: $("plNext"), shuffle: $("plShuffle"), repeat: $("plRepeat") },
-      state, premium || restricted);
+    paintControls(buttons, state, premium || restricted);
     seek.bar.classList.toggle("locked", !seek.canSeek());
     // Only problems that affect this screen's controls; "nothing playing" has its own message.
-    let msg = err && err.reason !== "NOT_CONNECTED" ? statusMessage(err) : "";
-    if (!msg && premium) msg = statusMessage({ reason: "PREMIUM_REQUIRED" });
-    if (!msg && restricted) msg = statusMessage({ reason: "RESTRICTED" });
-    $("plStatus").textContent = msg;
+    $("plStatus").textContent = controlsMessage(err, premium, restricted);
   }
 
   return { update, render };

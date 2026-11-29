@@ -13,6 +13,7 @@ _Last updated: 2026-11-19._
 │   │   ├── route.js              Reopens the last-used app (Encore or Nightstand)
 │   │   ├── main.js               Entry point: creates modules and connects them
 │   │   ├── config.js             Optional public Client ID (empty by default)
+│   │   ├── util.js               Shared helpers ($, storage, element/canvas makers, motion, IndexedDB)
 │   │   ├── sleep.js              Sleep timer (fade, pause, volume back); also loaded by Nightstand
 │   │   ├── spotify/auth.js       OAuth + PKCE sign-in, token storage and refresh
 │   │   ├── spotify/client.js     Spotify Web API requests and error handling

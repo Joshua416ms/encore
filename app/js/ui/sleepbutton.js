@@ -3,7 +3,7 @@
 // The timer itself lives in js/sleep.js; this file only draws and reacts to taps.
 import { CHOICES } from "../sleep.js";
 
-const $ = id => document.getElementById(id);
+import { $, el } from "../util.js";
 
 export function createSleepButton(timer) {
   const btn = $("libSleep"), menu = $("sleepMenu"), left = $("libSleepLeft");
@@ -23,20 +23,16 @@ export function createSleepButton(timer) {
     menu.textContent = "";
     const on = timer.active();
     const item = (label, checked, act) => {
-      const b = document.createElement("button");
+      const b = el("button", null, label);
       b.type = "button"; b.setAttribute("role", "menuitemradio");
       b.setAttribute("aria-checked", String(checked));
-      b.textContent = label;
       b.addEventListener("click", e => { e.stopPropagation(); act(); closeMenu(); });
       menu.append(b);
     };
     item("Off", !on, () => timer.cancel());
     for (const m of CHOICES) item(`${m} minutes`, false, () => timer.set(m));
     if (on) {
-      const p = document.createElement("p");
-      p.className = "ends";
-      p.textContent = "Ends at " + new Date(timer.endsAt()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
-      menu.append(p);
+      menu.append(el("p", "ends", "Ends at " + new Date(timer.endsAt()).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })));
     }
   }
 

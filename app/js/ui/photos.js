@@ -2,8 +2,7 @@
 // Talks to wallpapers/library.js (storage), wallpapers/importer.js (processing) and the engine (display).
 import { listCollections, createCollection, deleteCollection, getImage, images, usage } from "../wallpapers/library.js";
 import { importFiles } from "../wallpapers/importer.js";
-
-const $ = id => document.getElementById(id);
+import { $, el, armTwice } from "../util.js";
 
 export function createPhotos({ settings, save, engine, toast, onCollectionChange }) {
   let urls = [];          // object URLs for thumbnails currently on screen (revoked on re-render to free memory)
@@ -24,26 +23,21 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
     const list = $("collectionList");
     list.textContent = "";
     if (!cols.length) {
-      const p = document.createElement("p");
-      p.className = "hint";
-      p.textContent = "No collections yet. Type a name below and choose photos.";
-      list.append(p);
+      list.append(el("p", "hint", "No collections yet. Type a name below and choose photos."));
     }
     for (const c of cols) {
-      const row = document.createElement("div");
-      row.className = "collection" + (c.id === settings.wallCollection ? " active" : "");
-      const cover = document.createElement("img");
-      cover.className = "cover"; cover.alt = "";
+      const row = el("div", "collection" + (c.id === settings.wallCollection ? " active" : ""));
+      const cover = el("img", "cover");
+      cover.alt = "";
       const first = c.covers && c.covers[0];
       if (first) getImage(first).then(r => { if (r) cover.src = track(r.thumb); });
-      const name = document.createElement("div");
-      name.className = "cname";
-      const b = document.createElement("b"); b.textContent = c.name;
-      const s = document.createElement("span"); s.textContent = `${c.count} photo${c.count === 1 ? "" : "s"}`;
-      name.append(b, s);
+      const name = el("div", "cname");
+      name.append(el("b", null, c.name), el("span", null, `${c.count} photo${c.count === 1 ? "" : "s"}`));
       row.append(cover, name);
       if (c.id !== settings.wallCollection) row.append(button("Show", "btn ghost tiny", () => activate(c.id)));
-      row.append(button("Delete", "btn danger tiny", ev => confirmDelete(ev.currentTarget, c)));
+      const del = button("Delete", "btn danger tiny");
+      del.addEventListener("click", armTwice(del, { label: "Delete", armedLabel: "Tap again", onConfirm: () => remove(c) }));
+      row.append(del);
       list.append(row);
     }
 
@@ -56,12 +50,10 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
       const grid = $("thumbs");
       grid.textContent = "";
       for (const rec of all) {
-        const btn = document.createElement("button");
-        btn.type = "button";
+        const btn = button(null, rec.key === engine.current ? "current" : "");
         btn.dataset.key = rec.key;
         btn.setAttribute("aria-label", "Show this photo now");
-        btn.className = rec.key === engine.current ? "current" : "";
-        const img = document.createElement("img");
+        const img = el("img");
         img.alt = ""; img.loading = "lazy"; img.src = track(rec.thumb);
         btn.append(img);
         btn.addEventListener("click", () => engine.showKey(rec.key));
@@ -76,9 +68,9 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
   }
 
   function button(text, cls, onClick) {
-    const b = document.createElement("button");
-    b.type = "button"; b.className = cls; b.textContent = text;
-    b.addEventListener("click", onClick);
+    const b = el("button", cls, text);
+    b.type = "button";
+    if (onClick) b.addEventListener("click", onClick);
     return b;
   }
 
@@ -90,21 +82,13 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
     render();
   }
 
-  function confirmDelete(btn, c) {
-    if (!btn.dataset.armed) {
-      btn.dataset.armed = "1";
-      btn.textContent = "Tap again";
-      setTimeout(() => { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = "Delete"; } }, 4000);
-      return;
-    }
-    (async () => {
-      await deleteCollection(c.id);
-      if (settings.wallCollection === c.id) {
-        const rest = await listCollections();
-        await activate(rest[0] ? rest[0].id : null);
-      } else render();
-      toast(`Deleted "${c.name}" from this device`);
-    })();
+  async function remove(c) {
+    await deleteCollection(c.id);
+    if (settings.wallCollection === c.id) {
+      const rest = await listCollections();
+      await activate(rest[0] ? rest[0].id : null);
+    } else render();
+    toast(`Deleted "${c.name}" from this device`);
   }
 
   function setBusy(v, text) {

@@ -10,7 +10,7 @@
 //   • the four corner presets are just (0,0) (1,0) (0,1) (1,1).
 import { FIXED } from "./settings.js";   // widget width, padding, blur, corners: fixed, no longer settings
 
-const $ = id => document.getElementById(id);
+import { $ } from "../util.js";
 
 const EDGE = 20;          // must match --edge in app.css
 // Feature A limits. 0.8 keeps the song title at ≥ 12.8 px (tested: 0.7 gave 11.2 px, too small at a distance).
@@ -104,18 +104,22 @@ export function createLayout({ settings, save, onPositionChange }) {
 
   /* ===================== position ===================== */
   // Usable rectangle (edges, iPad safe areas, room for the dots), measured from the invisible #safeArea element.
-  const usable = () => area.getBoundingClientRect();
+  // Plus how far the widget can move inside it (maxX, maxY).
+  function room() {
+    const a = area.getBoundingClientRect(), d = dock.getBoundingClientRect();
+    return { a, maxX: Math.max(0, a.width - d.width), maxY: Math.max(0, a.height - d.height) };
+  }
+  const moveDock = (x, y) => { dock.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`; };
 
   // Converts the stored fractions into pixels. Called after every size change, rotation or setting change.
   function placeDock(animate) {
     const s = settings;
-    const a = usable(), d = dock.getBoundingClientRect();
-    const maxX = Math.max(0, a.width - d.width), maxY = Math.max(0, a.height - d.height);
+    const { a, maxX, maxY } = room();
     const x = a.left + clamp01(s.wX) * maxX, y = a.top + clamp01(s.wY) * maxY;
     dock.classList.toggle("no-anim", !animate);
     dock.classList.toggle("above", clamp01(s.wY) > 0.5);   // lower half: −/+ above the widget
     dock.classList.toggle("left", clamp01(s.wX) < 0.5);    // left half: −/+ on the left
-    dock.style.transform = `translate3d(${Math.round(x)}px, ${Math.round(y)}px, 0)`;
+    moveDock(x, y);
     dock.classList.add("placed");
     placeClock(x, y);   // immediately, using the target position (not waiting for a frame or the animation)
   }
@@ -184,12 +188,12 @@ export function createLayout({ settings, save, onPositionChange }) {
       if (Math.hypot(dx, dy) > SLOP) { clearTimeout(drag.timer); drag = null; }  // it's a swipe
       return;
     }
-    const a = usable(), r = dock.getBoundingClientRect();
-    drag.x = Math.min(a.left + Math.max(0, a.width - r.width), Math.max(a.left, drag.ox + dx));
-    drag.y = Math.min(a.top + Math.max(0, a.height - r.height), Math.max(a.top, drag.oy + dy));
+    const { a, maxX, maxY } = room();
+    drag.x = Math.min(a.left + maxX, Math.max(a.left, drag.ox + dx));
+    drag.y = Math.min(a.top + maxY, Math.max(a.top, drag.oy + dy));
     if (!frame) frame = requestAnimationFrame(() => {
       frame = 0;
-      if (drag && drag.armed) dock.style.transform = `translate3d(${Math.round(drag.x)}px, ${Math.round(drag.y)}px, 0)`;
+      if (drag && drag.armed) moveDock(drag.x, drag.y);
     });
   });
 
@@ -205,8 +209,7 @@ export function createLayout({ settings, save, onPositionChange }) {
     setTimeout(() => widget.removeEventListener("click", swallow, { capture: true }), 350);
     if (e.type === "pointercancel") { placeDock(true); return; }   // interrupted (e.g. a system gesture): go back
 
-    const a = usable(), r = dock.getBoundingClientRect();
-    const maxX = Math.max(0, a.width - r.width), maxY = Math.max(0, a.height - r.height);
+    const { a, maxX, maxY } = room();
     let fx = maxX ? (d.x - a.left) / maxX : 0.5, fy = maxY ? (d.y - a.top) / maxY : 0.5;
     // Snap to a corner when dropped close to it
     let preset = "custom";

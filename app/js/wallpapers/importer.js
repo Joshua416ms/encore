@@ -5,6 +5,7 @@
 //  - focal:   where the "interesting" part of the picture is, used for smart cropping
 //  - lum:     brightness of each corner, so the widget/clock can stay readable over bright photos
 import { hasImage, addImage, keepStorage } from "./library.js";
+import { makeCanvas } from "../util.js";
 
 const MAX_EDGE = 2732;   // long edge of the largest iPad screen, in pixels
 const THUMB_EDGE = 360;
@@ -28,12 +29,11 @@ async function decode(file) {
   }
 }
 
-function canvas(w, h) { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
 const toBlob = (c, q) => new Promise((res, rej) => c.toBlob(b => (b ? res(b) : rej(new Error("encode"))), "image/jpeg", q));
 
 async function scaled(img, edge, quality) {
   const k = Math.min(1, edge / Math.max(img.w, img.h));
-  const c = canvas(Math.max(1, Math.round(img.w * k)), Math.max(1, Math.round(img.h * k)));
+  const c = makeCanvas(Math.max(1, Math.round(img.w * k)), Math.max(1, Math.round(img.h * k)));
   const g = c.getContext("2d");
   g.imageSmoothingQuality = "high";
   g.drawImage(img.src, 0, 0, c.width, c.height);
@@ -44,7 +44,7 @@ async function scaled(img, edge, quality) {
 export function analyse(img) {
   const S = 64, k = S / Math.max(img.w, img.h);
   const w = Math.max(8, Math.round(img.w * k)), h = Math.max(8, Math.round(img.h * k));
-  const c = canvas(w, h), g = c.getContext("2d", { willReadFrequently: true });
+  const c = makeCanvas(w, h), g = c.getContext("2d", { willReadFrequently: true });
   g.drawImage(img.src, 0, 0, w, h);
   const d = g.getImageData(0, 0, w, h).data;
   const lum = new Float32Array(w * h), sat = new Float32Array(w * h);

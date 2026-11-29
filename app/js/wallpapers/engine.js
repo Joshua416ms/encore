@@ -7,6 +7,8 @@
 // and decoding just before the fade already hides all loading. So we don't.
 import { imageKeys, getImage } from "./library.js";
 
+import { ls, makeCanvas, reducedMotion } from "../util.js";
+
 const STATE_KEY = "encore.wall.state";
 
 // The blurred background is blurred ONCE, here, into a small picture, instead of with a CSS filter. A live CSS
@@ -14,7 +16,7 @@ const STATE_KEY = "encore.wall.state";
 // already blurred costs almost nothing to move. Canvas filters need Safari 18+; elsewhere bake() returns null and
 // the CSS filter is used as before.
 const canvasFilter = (() => {
-  try { const g = document.createElement("canvas").getContext("2d"); g.filter = "blur(1px)"; return g.filter === "blur(1px)"; }
+  try { const g = makeCanvas(1, 1).getContext("2d"); g.filter = "blur(1px)"; return g.filter === "blur(1px)"; }
   catch { return false; }
 })();
 const BG_EDGE = 360;   // same size as the import thumbnail: once blurred, more pixels look identical
@@ -29,7 +31,7 @@ async function bake(blob, blurPx) {
     // .wp-bg is 116% of the screen with object-fit: cover, so it is enlarged k times on screen. Blur by blurPx / k
     // here to match the old CSS blur in screen pixels.
     const k = Math.max((innerWidth * 1.16) / w, (innerHeight * 1.16) / h);
-    const c = document.createElement("canvas"); c.width = w; c.height = h;
+    const c = makeCanvas(w, h);
     const g = c.getContext("2d");
     g.drawImage(bmp, 0, 0, w, h);                       // sharp copy underneath, so the blurred edges don't fade to black
     g.filter = `blur(${(blurPx / k).toFixed(2)}px) saturate(1.15)`;
@@ -46,8 +48,8 @@ export function createWallpaperEngine({ layers: [a, b], getSettings, onShow }) {
   let keys = [], collection = null, front = a, currentUrl = null, timer = null, running = false, ticket = 0;
   let st = load();   // { collection, current, bag, history, changedAt } — survives app restarts
 
-  function load() { try { return JSON.parse(localStorage.getItem(STATE_KEY) || "{}"); } catch { return {}; } }
-  function persist() { try { localStorage.setItem(STATE_KEY, JSON.stringify(st)); } catch {} }
+  function load() { return ls.getJSON(STATE_KEY, {}); }
+  function persist() { ls.setJSON(STATE_KEY, st); }
 
   function shuffled(list) {
     const out = [...list];
@@ -71,7 +73,7 @@ export function createWallpaperEngine({ layers: [a, b], getSettings, onShow }) {
   // left over after zooming. So the photo can never be cut off or leave the screen. Also prevents OLED burn-in.
   function kenBurns(slide, rec) {
     const s = getSettings();
-    const on = !!s.kbOn && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const on = !!s.kbOn && !reducedMotion();
     slide.classList.toggle("kb", on);
     if (!on) return;
     const vw = innerWidth, vh = innerHeight, ar = rec.w && rec.h ? rec.w / rec.h : 1.5;

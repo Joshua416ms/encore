@@ -2,10 +2,7 @@
 // The few options left are described once in SCHEMA below; renderRows() builds a switch, slider or row of
 // segmented buttons for each. Every change is written to `settings`, saved, and applied at once through onChange().
 // Everything that used to be a setting but isn't any more lives in FORCED (decided 2026-11-23: "way too many settings").
-const $ = id => document.getElementById(id);
-const OUT = "cubic-bezier(.16,1,.3,1)";   // same curves as --out / --in in app.css
-const IN = "cubic-bezier(.4,0,1,1)";
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { $, el, OUT, IN, reducedMotion, armTwice } from "../util.js";
 // Segmented controls place their pill as soon as their row is built (the sheet is only moved off screen by a
 // transform, so it always has layout), and again, without animation, whenever their size changes.
 const placers = new WeakMap();
@@ -20,8 +17,7 @@ function roll(out, text, dir) {
     out.querySelectorAll("span[data-leaving]").forEach(s => s.remove());
     if (arriving) { arriving.textContent = text; return; }
   }
-  const n = document.createElement("span");
-  n.textContent = text;
+  const n = el("span", null, text);
   out.append(n);
   if (!arriving) return;
   if (reducedMotion()) { arriving.remove(); return; }
@@ -98,21 +94,17 @@ function renderRows(container, list, settings, onChange) {
   container.textContent = "";
   for (const item of list) {
     const id = "set-" + item.key;
-    let el = null;                                    // what goes into the row (the input, or a wrapper around it)
-    const row = document.createElement("div");
-    row.className = "row" + (item.type === "range" ? " range" : item.type === "segmented" ? " seg-row" : "");
+    let field = null;                                 // what goes into the row (the input, or a wrapper around it)
+    const row = el("div", "row" + (item.type === "range" ? " range" : item.type === "segmented" ? " seg-row" : ""));
     row.dataset.key = item.key;
-    const label = document.createElement(item.type === "segmented" ? "span" : "label");
-    label.className = "row-label";
+    const label = el(item.type === "segmented" ? "span" : "label", "row-label", item.label);
     if (item.type !== "segmented") label.htmlFor = id;
     else label.id = id + "-label";
-    label.textContent = item.label;
     row.append(label);
     let input;
     if (item.type === "switch") {
-      input = document.createElement("input");
+      input = el("input", "switch");
       input.type = "checkbox";
-      input.className = "switch";
       input.setAttribute("role", "switch");
       input.checked = !!settings[item.key];
       input.addEventListener("change", () => onChange(item.key, input.checked));
@@ -121,12 +113,10 @@ function renderRows(container, list, settings, onChange) {
       sw.addEventListener("pointerdown", () => sw.classList.add("press"));
       ["pointerup", "pointerleave", "pointercancel"].forEach(t => sw.addEventListener(t, up));
     } else if (item.type === "segmented") {
-      input = document.createElement("div");
-      input.className = "seg";
+      input = el("div", "seg");
       input.setAttribute("role", "radiogroup");
       input.setAttribute("aria-labelledby", id + "-label");
-      const seg = input, ind = document.createElement("span");
-      ind.className = "ind";
+      const seg = input, ind = el("span", "ind");
       ind.setAttribute("aria-hidden", "true");
       seg.append(ind);
       let cur = null;                                 // the button the pill sits under
@@ -147,9 +137,8 @@ function renderRows(container, list, settings, onChange) {
       placers.set(seg, () => { if (!ind.getAnimations().length) place(seg.querySelector('button[aria-checked="true"]'), false); });
       resizeObs.observe(seg);
       for (const [v, t] of item.options) {
-        const b = document.createElement("button");
+        const b = el("button", null, t);
         b.type = "button";
-        b.textContent = t;
         b.setAttribute("role", "radio");
         b.setAttribute("aria-checked", String(settings[item.key] === v));
         b.addEventListener("click", () => {
@@ -162,7 +151,7 @@ function renderRows(container, list, settings, onChange) {
       }
     } else {
       // A slider. With `stops`, it moves through a fixed list of values (index 0…n-1 on the slider).
-      input = document.createElement("input");
+      input = el("input");
       input.type = "range";
       const value = () => (item.stops ? item.stops[Number(input.value)] : Number(input.value));
       if (item.stops) {
@@ -174,10 +163,8 @@ function renderRows(container, list, settings, onChange) {
         input.value = settings[item.key];
       }
       // Every slider's value label rolls up or down when its text changes (see roll()).
-      const out = document.createElement("output"), first = document.createElement("span");
+      const out = el("output", "roll"), first = el("span", null, item.fmt(value()));
       out.htmlFor = id;
-      out.className = "roll";
-      first.textContent = item.fmt(value());
       out.append(first);
       row.append(out);
       let shown = first.textContent, last = Number(input.value);
@@ -186,7 +173,7 @@ function renderRows(container, list, settings, onChange) {
         input.style.setProperty("--fill", p + "%");
       };
       const detent = item.stops ? buildDetents(input, item.stops.length) : null;
-      if (detent) el = detent.el;
+      if (detent) field = detent.el;
       else fill();
       input.addEventListener("input", () => {        // "input" fires while dragging → live preview
         const v = value(), t = item.fmt(v), now = Number(input.value);
@@ -198,40 +185,29 @@ function renderRows(container, list, settings, onChange) {
       });
     }
     input.id = id;
-    el = el || input;
-    row.append(el);
+    field = field || input;
+    row.append(field);
     container.append(row);
-    placers.get(el)?.();                              // container is in the page, so the pill can be measured now
-    if (item.note) {
-      const p = document.createElement("p");
-      p.className = "row-note";
-      p.textContent = item.note;
-      container.append(p);
-    }
+    placers.get(field)?.();                           // container is in the page, so the pill can be measured now
+    if (item.note) container.append(el("p", "row-note", item.note));
   }
 }
 
 /** Detents: wraps a stepped range in an overlay that draws the track, a tick per stop and a thumb that glides
  *  160 ms between stops and pulses when the stop changes. (The value label's roll is shared by all sliders.) */
 function buildDetents(input, n) {
-  const el = document.createElement("div");
-  el.className = "det";
-  const track = document.createElement("div"), fillEl = document.createElement("div");
-  track.className = "det-track";
-  fillEl.className = "det-fill";
+  const wrap = el("div", "det");
+  const track = el("div", "det-track"), fillEl = el("div", "det-fill");
   track.append(fillEl);
-  const ticks = document.createElement("div");
-  ticks.className = "det-ticks";
+  const ticks = el("div", "det-ticks");
   for (let i = 0; i < n; i++) {
-    const t = document.createElement("i");
+    const t = el("i");
     t.style.left = (i / (n - 1)) * 100 + "%";
     ticks.append(t);
   }
-  const thumb = document.createElement("div"), knob = document.createElement("div");
-  thumb.className = "det-thumb";
-  knob.className = "det-knob";
+  const thumb = el("div", "det-thumb"), knob = el("div", "det-knob");
   thumb.append(knob);
-  el.append(input, track, ticks, thumb);               // the input first, but z-index keeps it on top for touches
+  wrap.append(input, track, ticks, thumb);               // the input first, but z-index keeps it on top for touches
 
   let idx = Number(input.value);
   // Percentages only (see .det-thumb in app.css), so nothing needs measuring and a resize needs no redraw.
@@ -242,7 +218,7 @@ function buildDetents(input, n) {
   };
   draw();                                              // before it is in the page, so there is nothing to animate from
   return {
-    el,
+    el: wrap,
     update() {
       const i = Number(input.value);
       if (i === idx) return;
@@ -256,10 +232,10 @@ function buildDetents(input, n) {
 export function createSettings({ settings, onChange, client, isConnected, onConnect, onDisconnect, onOpen }) {
   const sheet = $("sheet");
 
+  // Each group of rows: its container in index.html and its part of SCHEMA.
+  const GROUPS = [["rowsPhotos", SCHEMA.photos], ["rowsMusic", SCHEMA.music], ["rowsScreen", SCHEMA.screen]];
   function renderAll() {
-    renderRows($("rowsPhotos"), SCHEMA.photos, settings, onChange);
-    renderRows($("rowsMusic"), SCHEMA.music, settings, onChange);
-    renderRows($("rowsScreen"), SCHEMA.screen, settings, onChange);
+    for (const [id, list] of GROUPS) renderRows($(id), list, settings, onChange);
   }
 
   function open() {
@@ -283,7 +259,7 @@ export function createSettings({ settings, onChange, client, isConnected, onConn
   // starts by ~420 ms. Rows are rebuilt on every open, so this plays every time. Skipped with reduced motion.
   function staggerRows() {
     if (reducedMotion()) return;
-    const rows = ["rowsPhotos", "rowsMusic", "rowsScreen"].flatMap(id => [...$(id).querySelectorAll(".row")]);
+    const rows = GROUPS.flatMap(([id]) => [...$(id).querySelectorAll(".row")]);
     rows.forEach((r, i) => r.animate(
       [{ opacity: 0, transform: "translateX(12px)" }, { opacity: 1, transform: "none" }],
       { duration: 320, delay: 140 + Math.min(i, 10) * 28, easing: OUT, fill: "backwards" }));
@@ -311,12 +287,9 @@ export function createSettings({ settings, onChange, client, isConnected, onConn
 
   $("connectFromSettings").addEventListener("click", () => { close(); onConnect(); });
 
-  $("disconnectBtn").addEventListener("click", () => {
-    const b = $("disconnectBtn");
-    if (b.dataset.armed) { delete b.dataset.armed; b.textContent = "Disconnect"; onDisconnect(); sync(); return; }
-    b.dataset.armed = "1"; b.textContent = "Tap again to disconnect";
-    setTimeout(() => { delete b.dataset.armed; b.textContent = "Disconnect"; }, 4000);
-  });
+  $("disconnectBtn").addEventListener("click", armTwice($("disconnectBtn"), {
+    label: "Disconnect", armedLabel: "Tap again to disconnect", onConfirm: () => { onDisconnect(); sync(); },
+  }));
 
   // A setting changed elsewhere (Nightstand's Keep screen on): redraw the rows if the sheet is showing them.
   const refresh = () => { if (isOpen()) renderAll(); };

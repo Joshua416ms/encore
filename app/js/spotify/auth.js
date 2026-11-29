@@ -2,6 +2,8 @@
 // No client secret exists anywhere in this app — PKCE is Spotify's supported flow for apps that can't keep one.
 // Tokens are stored only on this device (localStorage for this site's origin).
 
+import { ls as store } from "../util.js";
+
 const AUTH_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
 // Least privilege: only the permissions Encore actually uses.
@@ -29,11 +31,6 @@ const KEY = {
   state: "encore.spotify.state",
 };
 
-const store = {
-  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
-  del: k => { try { localStorage.removeItem(k); } catch {} },
-};
 
 /** The exact address Spotify must send you back to. Register this in the Spotify dashboard. */
 export function redirectUri() {

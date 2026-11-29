@@ -2,8 +2,7 @@
 // of the cover flies from where it sits on one screen to where it sits on the other. The real covers are hidden
 // (body.handoff) during the flight. The copy uses object-fit:contain, so the cover is never cropped (Spotify rule).
 // Skipped with reduced motion (the crossfade stays). A new mode change during a flight ends it at once.
-const OUT = "cubic-bezier(.16,1,.3,1)";   // same curve as --out in app.css
-const reducedMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+import { OUT, reducedMotion } from "../util.js";
 const PAIR = ["artwork", "player"];
 
 // The box that holds the visible cover on each screen, and the <img> showing it.

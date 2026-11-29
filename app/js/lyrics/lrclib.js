@@ -5,23 +5,13 @@
 // What is sent: only the song title, main artist, album name and length. No account, token or Spotify data.
 // Results are cached on this device (IndexedDB, max 200 songs) so a song is looked up only once.
 
+import { openDb, done as req } from "../util.js";
+
 const API = "https://lrclib.net/api/get";
 const CLIENT = "Encore (https://github.com/Joshua416ms/encore)";   // LRCLIB asks apps to identify themselves
 const DB_NAME = "encore-lyrics", STORE = "lyrics", MAX_CACHED = 200, MAX_CHARS = 20000;
 
-let dbPromise = null;
-function db() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const r = indexedDB.open(DB_NAME, 1);
-      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: "id" }).createIndex("bySaved", "saved");
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
-  }
-  return dbPromise;
-}
-const req = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const db = openDb(DB_NAME, 1, d => d.createObjectStore(STORE, { keyPath: "id" }).createIndex("bySaved", "saved"));
 
 async function cacheGet(id) {
   try { return (await req((await db()).transaction(STORE).objectStore(STORE).get(id))) || null; } catch { return null; }

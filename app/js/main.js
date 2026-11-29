@@ -13,7 +13,6 @@
 //   sleep (js/sleep.js) ──onSleep──▶ main ──▶ black sleep screen, stop polling, let the iPad lock
 //
 // Components never reach into each other directly, so each can be changed or replaced on its own.
-import { SPOTIFY_CLIENT_ID } from "./config.js";
 import { redirectUri, beginLogin, handleRedirect, isConnected, logout, canSignIn, missingScopes } from "./spotify/auth.js";
 import { createClient } from "./spotify/client.js";
 import { createPlayback } from "./spotify/playback.js";
@@ -32,25 +31,18 @@ import { createProgressClock } from "./ui/progressclock.js";
 import { createSleepTimer } from "./sleep.js";
 import { createSleepButton } from "./ui/sleepbutton.js";
 
-const $ = id => document.getElementById(id);
-const ls = {
-  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
-};
+import { $, ls, clientId, makeCanvas } from "./util.js";
 
 /* ---------- settings (persisted in localStorage as one JSON object) ---------- */
-let saved = {};
-try { saved = JSON.parse(ls.get("encore.settings") || "{}") || {}; } catch {}
-const settings = { ...DEFAULTS, ...saved };
+const settings = { ...DEFAULTS, ...ls.getJSON("encore.settings", {}) };
 let saveTimer;
-const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => ls.set("encore.settings", JSON.stringify(settings)), 150); };
+const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => ls.setJSON("encore.settings", settings), 150); };
 // Settings removed 2026-11-23 ("way too many settings"): old keys are forgotten, the rest are always FORCED.
 // (Background blur came back as a slider on 2026-11-28.)
 if (!WALL_STOPS.includes(settings.wallSecs)) settings.wallSecs = 300;
 for (const k of REMOVED) delete settings[k];
 Object.assign(settings, FORCED);
-ls.set("encore.settings", JSON.stringify(settings));
-const clientId = () => (ls.get("encore.spotify.clientId") || SPOTIFY_CLIENT_ID || "").trim();
+ls.setJSON("encore.settings", settings);
 
 /* ---------- toast ---------- */
 let toastTimer;
@@ -200,7 +192,7 @@ const settingsUI = createSettings({
     // blur, once the slider rests for a moment (re-baking on every step of a drag would be wasted work).
     if (key === "bgBlur") { clearTimeout(blurTimer); blurTimer = setTimeout(() => syncCollection(true), 350); }
     if (key === "nightMode") applyNight();
-    if (key === "wakeOn") { if (wakeWanted()) requestWake(); else releaseWake(); }
+    if (key === "wakeOn") updateWake();
     progress.wake();                                     // e.g. the widget's progress bar was switched on
   },
   onOpen(open) { if (open) photos.render(); else photos.release(); },
@@ -315,6 +307,7 @@ async function requestWake() {
   }
 }
 function releaseWake() { if (wake) { wake.release().catch(() => {}); wake = null; } }
+const updateWake = () => { if (wakeWanted()) requestWake(); else releaseWake(); };
 document.addEventListener("pointerdown", requestWake);
 
 /* ---------- sleep timer (decisions Q1–Q8) ----------
@@ -324,7 +317,7 @@ document.addEventListener("pointerdown", requestWake);
 let asleep = false;
 const sleep = createSleepTimer({
   // queueMicrotask: onChange can fire while createSleepTimer is still running, before `sleep` exists.
-  onChange: () => queueMicrotask(() => { sleepButton.render(); if (wakeWanted()) requestWake(); else releaseWake(); }),
+  onChange: () => queueMicrotask(() => { sleepButton.render(); updateWake(); }),
   onSleep() {
     asleep = true;
     library.close(); settingsUI.close();
@@ -362,7 +355,7 @@ document.addEventListener("visibilitychange", () => {
 /* ---------- Home Screen icon (drawn once, used by Add to Home Screen) ---------- */
 function makeTouchIcon() {
   try {
-    const c = document.createElement("canvas"); c.width = c.height = 180;
+    const c = makeCanvas(180, 180);
     const g = c.getContext("2d");
     const grad = g.createLinearGradient(0, 0, 180, 180);
     grad.addColorStop(0, "#2f3a33"); grad.addColorStop(1, "#07080a");
@@ -413,16 +406,16 @@ window.addEventListener("message", e => {
   if (typeof e.data.wakeOn === "boolean") {
     settings.wakeOn = e.data.wakeOn;
     save();
-    if (wakeWanted()) requestWake(); else releaseWake();
+    updateWake();
     settingsUI.refresh();
   }
 });
 nsFrame.addEventListener("load", tellNightstand);         // it may load after start() ran
 
-/* ---------- start ---------- */
 /* ---------- every minute: night mode ---------- */
 setInterval(() => { if (!document.hidden) applyNight(); }, 60000);
 
+/* ---------- start ---------- */
 (async function start() {
   applyNight();
   applyAccent();

@@ -7,29 +7,15 @@
 // Read-only on purpose: Encore never changes your library (no search, no "+ Queue" for now).
 // Spotify only shares the songs of playlists you OWN or COLLABORATE on; others show cover, name and Play only.
 // Every text from Spotify is inserted with textContent (never as HTML), and links/images are checked first.
-import { statusMessage, formatTime } from "./nowplaying.js";
+import { statusMessage, formatTime, paintControlsLook } from "./nowplaying.js";
 import { createMover, slideFill } from "./progressclock.js";
 
-const $ = id => document.getElementById(id);
+import { $, el, spotifyLink, spotifyWebUrl } from "../util.js";
 const STALE_MS = 10 * 60 * 1000;   // playlists/albums/history are re-fetched when older than this
 const MAX_PAGES = 4;               // up to 200 songs per playlist/album, 200 playlists/albums
 
-/** Creates an element with an optional class and text (text via textContent: never parsed as HTML). */
-function el(tag, cls, text) {
-  const e = document.createElement(tag);
-  if (cls) e.className = cls;
-  if (text != null) e.textContent = text;
-  return e;
-}
-
-// Only Spotify's own web addresses become links.
-function safeUrl(obj) {
-  try {
-    const u = new URL(obj && obj.external_urls && obj.external_urls.spotify);
-    if (u.protocol === "https:" && u.hostname === "open.spotify.com") return u.href;
-  } catch { /* not a valid address */ }
-  return null;
-}
+const NOT_MINE = "Spotify only lets apps list the songs of playlists you made or collaborate on. You can still play this one.";
+const hint = text => el("p", "lib-hint", text);
 // Only Spotify's image servers (the page's Content Security Policy enforces the same list).
 function safeImage(images, want = 300) {
   const list = (images || []).filter(i => {
@@ -97,19 +83,10 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     }
     $("libTitle").textContent = t ? t.title : "Nothing playing";
     $("libArtist").textContent = t ? t.artists : "Pick something from your library.";
-    $("libLogo").href = (t && t.url) || "https://open.spotify.com/";
+    $("libLogo").href = spotifyLink(t);
     $("libDevice").textContent = state && state.device ? `Playing on ${state.device.name}` : "No active device";
 
-    const playing = !!(state && state.isPlaying);
-    const play = $("libPlay");
-    play.classList.toggle("playing", playing);
-    play.setAttribute("aria-label", playing ? "Pause" : "Play");
-    $("libShuffle").classList.toggle("on", !!(state && state.shuffle));
-    $("libShuffle").setAttribute("aria-pressed", String(!!(state && state.shuffle)));
-    const rep = state ? state.repeat : "off";
-    $("libRepeat").classList.toggle("on", rep !== "off");
-    $("libRepeat").classList.toggle("repeat-one", rep === "track");
-    $("libRepeat").setAttribute("aria-label", `Repeat: ${rep === "track" ? "this song" : rep === "context" ? "on" : "off"}`);
+    paintControlsLook({ play: $("libPlay"), shuffle: $("libShuffle"), repeat: $("libRepeat") }, state);
 
     // Volume: some devices (e.g. some speakers, the iPhone app) don't allow it.
     const dev = state && state.device, vol = $("libVolume");
@@ -131,11 +108,9 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     if (ok === false) toast(statusMessage(playback.status) || "Spotify couldn't do that right now.");
     return ok;
   }
-  $("libPlay").addEventListener("click", () => run(() => playback.togglePlay()));
-  $("libPrev").addEventListener("click", () => run(() => playback.previous()));
-  $("libNext").addEventListener("click", () => run(() => playback.next()));
-  $("libShuffle").addEventListener("click", () => run(() => playback.toggleShuffle()));
-  $("libRepeat").addEventListener("click", () => run(() => playback.cycleRepeat()));
+  for (const [id, action] of [["libPlay", "togglePlay"], ["libPrev", "previous"], ["libNext", "next"],
+                              ["libShuffle", "toggleShuffle"], ["libRepeat", "cycleRepeat"]])
+    $(id).addEventListener("click", () => run(() => playback[action]()));
   let volTimer;
   $("libVolume").addEventListener("input", e => {
     volumeTouched = Date.now();
@@ -163,7 +138,7 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     if (missing.length) { main.textContent = ""; return; }   // older sign-in: only "now playing" works until you reconnect
 
     const fresh = cache && Date.now() - loadedAt < STALE_MS;
-    if (!cache) main.replaceChildren(el("p", "lib-hint", "Loading your library…"));
+    if (!cache) main.replaceChildren(hint("Loading your library…"));
     else if (!detailFor) renderMain();   // reopened: show what we have at once (lists fold back to 12)
     const queueP = client.queue().catch(e => ({ error: e }));
     if (!fresh) {
@@ -263,10 +238,10 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     if (!open || detailFor || !queueBox || !cache) return;
     const q = queueBox;
     q.replaceChildren(q.firstChild);   // keep the title
-    if (!cache.queue) { q.append(el("p", "lib-hint", "Loading…")); return; }
-    if (cache.queue.error) { q.append(el("p", "lib-hint", errorLine(cache.queue.error))); return; }
+    if (!cache.queue) { q.append(hint("Loading…")); return; }
+    if (cache.queue.error) { q.append(hint(errorLine(cache.queue.error))); return; }
     const items = (cache.queue.queue || []).filter(Boolean).slice(0, 10);
-    if (!items.length) q.append(el("p", "lib-hint", "Nothing queued. Spotify shows what plays next once something is playing."));
+    if (!items.length) q.append(hint("Nothing queued. Spotify shows what plays next once something is playing."));
     items.forEach((t, i) => {
       const row = trackRow(t, { onPlay: () => jumpTo(i + 1, row) });
       q.append(row);
@@ -295,30 +270,23 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     main.append(queueBox);
     renderQueue();
 
-    // Playlists
-    const p = section("Your playlists");
-    if (cache.playlists.error) p.append(el("p", "lib-hint", errorLine(cache.playlists.error)));
-    else if (!cache.playlists.length) p.append(el("p", "lib-hint", "No playlists yet."));
-    else p.append(grid(cache.playlists, "playlist"));
-    main.append(p);
-
-    // Saved albums
-    const a = section("Saved albums");
-    if (cache.albums.error) a.append(el("p", "lib-hint", errorLine(cache.albums.error)));
-    else if (!cache.albums.length) a.append(el("p", "lib-hint", "No saved albums. Albums you save in Spotify appear here."));
-    else a.append(grid(cache.albums, "album"));
-    main.append(a);
-
+    // A section shows the error, the empty text, or its items.
+    const listSection = (title, items, empty, fill) => {
+      const s = section(title);
+      if (items.error) s.append(hint(errorLine(items.error)));
+      else if (!items.length) s.append(hint(empty));
+      else fill(s, items);
+      main.append(s);
+    };
+    listSection("Your playlists", cache.playlists, "No playlists yet.", (s, items) => s.append(grid(items, "playlist")));
+    listSection("Saved albums", cache.albums, "No saved albums. Albums you save in Spotify appear here.",
+      (s, items) => s.append(grid(items, "album")));
     // Recently played (the same song can appear several times: show it once)
-    const r = section("Recently played");
-    if (cache.recent.error) r.append(el("p", "lib-hint", errorLine(cache.recent.error)));
-    else {
-      const seen = new Set();
-      const tracks = cache.recent.map(i => i && i.track).filter(t => t && t.uri && !seen.has(t.uri) && seen.add(t.uri));
-      if (!tracks.length) r.append(el("p", "lib-hint", "Nothing played recently."));
-      tracks.forEach(t => r.append(trackRow(t, { onPlay: () => run(() => playback.playItem({ uris: [t.uri] })) })));
-    }
-    main.append(r);
+    const seen = new Set();
+    const recent = cache.recent.error ? cache.recent
+      : cache.recent.map(i => i && i.track).filter(t => t && t.uri && !seen.has(t.uri) && seen.add(t.uri));
+    listSection("Recently played", recent, "Nothing played recently.", (s, tracks) =>
+      tracks.forEach(t => s.append(trackRow(t, { onPlay: () => run(() => playback.playItem({ uris: [t.uri] })) }))));
   }
 
   /* ---------- playlist / album detail ---------- */
@@ -346,7 +314,7 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     play.type = "button";
     play.addEventListener("click", () => run(() => playback.playItem({ contextUri: item.uri })));
     actions.append(play);
-    const url = safeUrl(item);
+    const url = spotifyWebUrl(item);
     if (url) {
       const link = el("a", "btn ghost tiny", "Open in Spotify");
       link.href = url; link.target = "_blank"; link.rel = "noopener noreferrer";
@@ -359,12 +327,12 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     // Spotify only lists the songs of your own and collaborative playlists.
     const mine = kind === "album" || item.collaborative || (me && item.owner && item.owner.id === me.id);
     if (!mine) {
-      detail.append(el("p", "lib-hint", "Spotify only lets apps list the songs of playlists you made or collaborate on. You can still play this one."));
+      detail.append(hint(NOT_MINE));
       return;
     }
 
     const list = el("div", "lib-tracks");
-    list.append(el("p", "lib-hint", "Loading songs…"));
+    list.append(hint("Loading songs…"));
     detail.append(list);
     try {
       const raw = kind === "album"
@@ -373,7 +341,7 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
       if (detailFor !== item.id) return;               // you went back or opened something else meanwhile
       list.textContent = "";
       const tracks = raw.filter(t => t && t.uri);
-      if (!tracks.length) list.append(el("p", "lib-hint", "This one is empty."));
+      if (!tracks.length) list.append(hint("This one is empty."));
       tracks.forEach((t, i) => {
         // Songs stored only on a computer ("local files") can't be started from here.
         const playable = !t.is_local;
@@ -384,9 +352,7 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     } catch (e) {
       if (detailFor !== item.id) return;
       list.textContent = "";
-      list.append(el("p", "lib-hint", e.status === 403
-        ? "Spotify only lets apps list the songs of playlists you made or collaborate on. You can still play this one."
-        : errorLine(e)));
+      list.append(hint(e.status === 403 ? NOT_MINE : errorLine(e)));
     }
   }
   function closeDetail() {

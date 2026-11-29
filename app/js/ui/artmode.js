@@ -2,25 +2,23 @@
 // Spotify's design rules: the cover must not be cropped, blurred or covered, and Spotify must be credited.
 // So the whole cover is shown as large as the screen height allows, the space beside it is filled with a
 // gradient of colours sampled from the cover's left and right edges, and the Spotify logo sits in a corner.
-const $ = id => document.getElementById(id);
+import { $, makeCanvas, spotifyLink } from "../util.js";
+import { crossfader, noTrackMessage } from "./nowplaying.js";
 
 export function createArtMode({ onAccent } = {}) {
   const root = document.documentElement;
   const a = $("stageArtA"), b = $("stageArtB"), fill = $("artFill"), msg = $("stageMsg"), logo = $("stageLogo");
-  let front = a, current, ticket = 0;
 
   // Reads the average colour of a 2-pixel-wide strip at each side of a 16×16 copy of the cover.
   // This works because Spotify's image server sends "Access-Control-Allow-Origin: *" (checked 2026-11-18).
-  // Resolves once the colours are set (or reset), so show() can bring the cover in after the colour.
-  const sampleEdges = (url, mine) => new Promise(done => {
+  // Resolves once the colours are set (or reset), so the cover can come in after the colour.
+  const sampleEdges = (url, isCurrent) => new Promise(done => {
     const img = new Image();
     img.crossOrigin = "anonymous";
     img.onload = () => {
-      if (mine !== ticket) return done();
+      if (!isCurrent()) return done();
       try {
-        const c = document.createElement("canvas");
-        c.width = c.height = 16;
-        const g = c.getContext("2d", { willReadFrequently: true });
+        const g = makeCanvas(16, 16).getContext("2d", { willReadFrequently: true });
         g.drawImage(img, 0, 0, 16, 16);
         const avg = x => {
           const d = g.getImageData(x, 0, 2, 16).data;
@@ -36,7 +34,7 @@ export function createArtMode({ onAccent } = {}) {
       } catch { resetFill(); }                // canvas refused to read the pixels: plain black is fine
       done();
     };
-    img.onerror = () => { if (mine === ticket) resetFill(); done(); };
+    img.onerror = () => { if (isCurrent()) resetFill(); done(); };
     img.src = url;
   });
   function resetFill() {
@@ -66,32 +64,19 @@ export function createArtMode({ onAccent } = {}) {
     return [h / 6, s, l];
   }
 
-  async function show(url) {
-    if (url === current) return;
-    current = url;
-    const mine = ++ticket;
-    if (!url) { a.classList.remove("on"); b.classList.remove("on"); resetFill(); return; }
-    const back = front === a ? b : a;
-    back.src = url;
-    // Colour first: the background starts fading to the new cover's colours, and the cover follows 180 ms later.
-    // The old cover stays on screen until the new one is decoded, so there is never a blank frame.
-    await Promise.all([back.decode().catch(() => { /* shown once loaded */ }), sampleEdges(url, mine)]);
-    if (mine !== ticket) return;
-    await new Promise(r => setTimeout(r, 180));
-    if (mine !== ticket) return;
-    back.classList.add("on");
-    front.classList.remove("on");
-    front = back;
-  }
+  // Colour first: the background starts fading to the new cover's colours, and the cover follows 180 ms later.
+  // The old cover stays on screen until the new one is decoded, so there is never a blank frame.
+  const show = crossfader(a, b, {
+    prepare: sampleEdges, delay: 180, delayFirst: true,
+    onHasImage: has => { if (!has) resetFill(); },
+  });
 
   /** Called whenever the playing item changes. track = normalized track from playback.js, or null. */
   function update(track, connected) {
     show(track ? track.image : null);
-    msg.textContent = !connected ? "Connect Spotify to show album artwork here."
-      : !track ? "Nothing is playing on Spotify."
-      : "";
+    msg.textContent = noTrackMessage(track, connected, "Connect Spotify to show album artwork here.");
     logo.hidden = !track;
-    logo.href = (track && track.url) || "https://open.spotify.com/";   // url is already checked in playback.js
+    logo.href = spotifyLink(track);
   }
 
   return { update };

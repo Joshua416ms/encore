@@ -2,6 +2,8 @@
 // Spotify offers no push updates for the Web API, so this polls (faster while playing, slower when idle,
 // never while the app is hidden) and moves the progress bar locally between polls.
 
+import { spotifyWebUrl } from "../util.js";
+
 const POLL_PLAYING = 3000;        // while a screen shows the song position (Player, Lyrics, Spotify screen)
 const POLL_PLAYING_CALM = 10000;  // while playing but no screen shows it: saves battery and requests.
                                   // Song changes still show promptly: schedule() polls just after the song should end.
@@ -11,11 +13,8 @@ const POLL_BACKOFF = 15000;
 // Only ever link to Spotify's own site. A link built from API data must never be able to become
 // something like "javascript:..." — so we check the address instead of trusting it.
 function safeSpotifyUrl(item) {
-  const raw = item.external_urls && item.external_urls.spotify;
-  try {
-    const u = new URL(raw);
-    if (u.protocol === "https:" && u.hostname === "open.spotify.com") return u.href;
-  } catch { /* fall through */ }
+  const web = spotifyWebUrl(item);
+  if (web) return web;
   const m = /^spotify:(track|episode):([A-Za-z0-9]+)$/.exec(item.uri || "");
   return m ? `https://open.spotify.com/${m[1]}/${m[2]}` : null;
 }

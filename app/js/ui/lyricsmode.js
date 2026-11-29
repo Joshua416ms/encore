@@ -5,7 +5,7 @@
 // transition: straight to the new lyrics, or straight to Album art.
 import { getLyrics } from "../lyrics/lrclib.js";
 
-const $ = id => document.getElementById(id);
+import { $, spotifyLink } from "../util.js";
 
 export function createLyricsMode({ playback, clock, settings, onAvailability }) {
   const view = $("lyricsView"), list = $("lyricsLines");
@@ -33,7 +33,7 @@ export function createLyricsMode({ playback, clock, settings, onAvailability }) 
     current = -2;
     list.style.transform = "";
     $("lyricsTitle").textContent = `${track.title} · ${track.artists}`;
-    $("lyricsLogo").href = track.url || "https://open.spotify.com/";
+    $("lyricsLogo").href = spotifyLink(track);
     render();
   }
 

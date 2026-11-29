@@ -1,33 +1,19 @@
 // On-device wallpaper library (IndexedDB). Collections hold images; each image is stored once per
 // collection, keyed by a hash of the original file so re-importing the same picture is skipped.
 
+import { openDb, done, finished } from "../util.js";
+
 const DB_NAME = "encore-wallpapers";
 const VERSION = 1;
-let dbPromise = null;
+const open = openDb(DB_NAME, VERSION, db => {
+  db.createObjectStore("collections", { keyPath: "id" });
+  db.createObjectStore("images", { keyPath: "key" }).createIndex("byCollection", "collectionId");
+});
 
-function open() {
-  if (!dbPromise) {
-    dbPromise = new Promise((resolve, reject) => {
-      const r = indexedDB.open(DB_NAME, VERSION);
-      r.onupgradeneeded = () => {
-        const db = r.result;
-        db.createObjectStore("collections", { keyPath: "id" });
-        const images = db.createObjectStore("images", { keyPath: "key" });
-        images.createIndex("byCollection", "collectionId");
-      };
-      r.onsuccess = () => resolve(r.result);
-      r.onerror = () => reject(r.error);
-    });
-  }
-  return dbPromise;
-}
-
-const done = req => new Promise((res, rej) => { req.onsuccess = () => res(req.result); req.onerror = () => rej(req.error); });
 async function store(name, mode = "readonly") {
   const db = await open();
   return db.transaction(name, mode).objectStore(name);
 }
-const finished = t => new Promise((res, rej) => { t.oncomplete = res; t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
 
 export const imageKey = (collectionId, hash) => `${collectionId}:${hash}`;
 
@@ -74,8 +60,7 @@ export async function addImage(collectionId, rec) {
 /** Keys of all the photos in a collection, in the order they were added. (Hiding photos was removed 2026-11-23:
  *  photos marked hidden before are shown again.) */
 export async function imageKeys(collectionId) {
-  const all = await done((await store("images")).index("byCollection").getAll(IDBKeyRange.only(collectionId)));
-  return all.sort((a, b) => a.added - b.added).map(r => r.key);
+  return (await images(collectionId)).map(r => r.key);
 }
 
 /** Full records (Blobs are references; their bytes load only when used). */

@@ -8,9 +8,9 @@
 //
 // While the iPad is locked, Safari freezes the page, so nothing here can run. That is why the app keeps the screen
 // on while a timer is running, even when "Keep screen on" is off (decision Q8).
-import { SPOTIFY_CLIENT_ID } from "./config.js";
 import { createClient } from "./spotify/client.js";
 import { isConnected } from "./spotify/auth.js";
+import { ls, clientId } from "./util.js";
 
 const KEY = "encore.sleepAt";       // end time in ms since 1970; missing = no timer
 const VOL_KEY = "encore.sleepVol";  // volume before the fade, kept in storage in case the page reloads mid-fade
@@ -20,16 +20,11 @@ export const CHOICES = [15, 30, 45, 60];
 // forget the timer instead of pausing music you may have started since.
 const LATE_MS = 15 * 60000;
 
-const ls = {
-  get: k => { try { return localStorage.getItem(k); } catch { return null; } },
-  set: (k, v) => { try { localStorage.setItem(k, String(v)); } catch {} },
-  del: k => { try { localStorage.removeItem(k); } catch {} },
-};
 const wait = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
 const endAt = () => { const v = Number(ls.get(KEY)); return v > 0 ? v : 0; };
 
 export function createSleepTimer({ onSleep, onChange }) {
-  const client = createClient(() => (ls.get("encore.spotify.clientId") || SPOTIFY_CLIENT_ID || "").trim());
+  const client = createClient(clientId);
   let loop = null, busy = false;
 
   function changed() { onChange && onChange(); ensureLoop(); }
