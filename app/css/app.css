@@ -495,10 +495,12 @@ a.btn{text-decoration:none}
 .det-fill{position:absolute;inset:0;background:var(--sand);transform-origin:0 50%;transform:scaleX(0)}
 .det-ticks{position:absolute;left:12px;right:12px;top:50%;pointer-events:none}   /* 12px = half the thumb: ticks sit under thumb centres */
 .det-ticks i{position:absolute;top:6px;width:2px;height:4px;margin-left:-1px;border-radius:1px;background:var(--fg-4)}
-/* the thumb's rail is the track minus one knob width, so translateX(p*100%) lines the knob up with the native thumb */
-.det-thumb{position:absolute;left:0;right:24px;top:50%;height:24px;margin-top:-12px;pointer-events:none}
+/* the knob travels the track minus its own width (left: p * (100% - 24px)), lining up with the native thumb. It is
+   only as wide as the knob, so it never sticks out past the track and makes Settings scroll sideways. */
+.det-thumb{position:absolute;left:0;top:50%;width:24px;height:24px;margin-top:-12px;pointer-events:none}
 .det-knob{width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
-.det-fill,.det-thumb{transition:transform .16s var(--out)}
+.det-fill{transition:transform .16s var(--out)}
+.det-thumb{transition:left .16s var(--out)}
 .row.range output.roll{display:inline-grid;justify-items:end}
 .row.range output.roll > span{grid-area:1/1;white-space:nowrap}
 

@@ -214,7 +214,7 @@ function buildDetents(input, n) {
   const draw = () => {
     const p = idx / (n - 1);
     fillEl.style.transform = `scaleX(${p})`;
-    thumb.style.transform = `translateX(${p * 100}%)`;
+    thumb.style.left = `calc(${p} * (100% - 24px))`;
   };
   draw();                                              // before it is in the page, so there is nothing to animate from
   return {
