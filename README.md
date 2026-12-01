@@ -1,5 +1,10 @@
 # Encore
 
+[![Deploy to GitHub Pages](https://github.com/Joshua416ms/encore/actions/workflows/pages.yml/badge.svg)](https://github.com/Joshua416ms/encore/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
+**Live app: [joshua416ms.github.io/encore](https://joshua416ms.github.io/encore/)** (you'll need your own Spotify Client ID; see [Connect Spotify](#connect-spotify)).
+
 A full-screen iPad photo frame with a Spotify music widget. Swipe **left and right** between the display modes:
 
 1. **Photos**: your own photo collections (for example images saved from Cosmos) rotate full screen, with a resizable Spotify widget and clock in the corners.
@@ -82,7 +87,7 @@ See [SECURITY.md](SECURITY.md) for how to report a problem privately.
 
 ## License
 
-**All rights reserved.** This code is public so people can read and learn from it, but it isn't licensed for reuse,
-modification or redistribution. Ask the author if you'd like to use part of it.
+[MIT](LICENSE): you may use, change and share this code, as long as you keep the copyright notice.
 
-The Spotify logo in `app/assets/spotify/` is Spotify's trademark, used for attribution as Spotify's Design Guidelines require.
+The Spotify logo in `app/assets/spotify/` is Spotify's trademark and is not covered by the MIT license. It is used
+only for attribution, as Spotify's Design Guidelines require.
