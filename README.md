@@ -80,6 +80,7 @@ The workflow in `.github/workflows/pages.yml` publishes the `app/` folder. In th
 ## Documentation
 
 How it works, step by step, is in [`docs/`](docs/). Start with [ARCHITECTURE.md](docs/ARCHITECTURE.md).
+The code has no inline comments; all of them are collected, file by file, in [CODE_COMMENTS.md](docs/CODE_COMMENTS.md).
 
 ## Security
 

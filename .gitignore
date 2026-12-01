@@ -35,3 +35,4 @@ desktop.ini
 *.log
 *.tmp
 node_modules/
+__pycache__/

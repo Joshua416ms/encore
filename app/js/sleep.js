@@ -1,23 +1,11 @@
-// Sleep timer, shared by Encore and Nightstand (Nightstand loads it with import()).
-//
-//   You pick 15/30/45/60 min ──▶ the end time is saved in localStorage, so it keeps running when you swipe to
-//   Nightstand and back (each app is its own page; a page switch would otherwise lose a JavaScript timer).
-//   30 s before the end ──▶ the Spotify volume fades to 0 (only on devices that allow volume control)
-//   at the end ──▶ Spotify pauses, the old volume is put back (so tomorrow isn't silent), then onSleep():
-//                  the app goes black and stops keeping the screen awake, so the iPad locks by itself.
-//
-// While the iPad is locked, Safari freezes the page, so nothing here can run. That is why the app keeps the screen
-// on while a timer is running, even when "Keep screen on" is off (decision Q8).
 import { createClient } from "./spotify/client.js";
 import { isConnected } from "./spotify/auth.js";
 import { ls, clientId } from "./util.js";
 
-const KEY = "encore.sleepAt";       // end time in ms since 1970; missing = no timer
-const VOL_KEY = "encore.sleepVol";  // volume before the fade, kept in storage in case the page reloads mid-fade
+const KEY = "encore.sleepAt";
+const VOL_KEY = "encore.sleepVol";
 export const FADE_MS = 30000;
 export const CHOICES = [15, 30, 45, 60];
-// If the page only wakes up long after the end (the iPad was locked anyway), the moment has passed:
-// forget the timer instead of pausing music you may have started since.
 const LATE_MS = 15 * 60000;
 
 const wait = ms => new Promise(r => setTimeout(r, Math.max(0, ms)));
@@ -58,17 +46,16 @@ export function createSleepTimer({ onSleep, onChange }) {
         if (canFade) {
           const start = Number(ls.get(VOL_KEY)) || dev.volume_percent;
           ls.set(VOL_KEY, start);
-          const steps = Math.max(1, Math.round(left / 3000));       // one small step every ~3 s
+          const steps = Math.max(1, Math.round(left / 3000));
           for (let i = 1; i <= steps; i++) {
             await wait(left / steps);
-            if (endAt() !== at) return;                              // cancelled during the fade
+            if (endAt() !== at) return;
             await client.volume(start * (1 - i / steps)).catch(() => {});
           }
         } else {
           await wait(left);
           if (endAt() !== at) return;
         }
-        // Ask again: music may have been started or stopped during the last 30 seconds.
         const now = await client.playback().catch(() => null);
         if (now && now.is_playing) await client.pause().catch(() => {});
         await restoreVolume();
@@ -84,22 +71,18 @@ export function createSleepTimer({ onSleep, onChange }) {
     }
   }
 
-  // The page was frozen or hidden: catch up as soon as it is visible again.
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") check(); });
   ensureLoop();
   check();
 
   return {
-    /** Start (or restart) the timer for this many minutes. */
     set(minutes) { ls.set(KEY, Date.now() + minutes * 60000); changed(); },
-    /** Stop the timer. If the fade had started, the volume goes back up. */
     async cancel() {
       ls.del(KEY); changed();
-      if (ls.get(VOL_KEY)) { await wait(600); await restoreVolume(); }   // let a fade step already on its way land first
+      if (ls.get(VOL_KEY)) { await wait(600); await restoreVolume(); }
     },
     active: () => !!endAt() && endAt() > Date.now() - LATE_MS,
     endsAt: endAt,
-    /** Whole minutes left, rounded up (0 when no timer). */
     minutesLeft: () => { const at = endAt(); return at ? Math.max(0, Math.ceil((at - Date.now()) / 60000)) : 0; },
   };
 }

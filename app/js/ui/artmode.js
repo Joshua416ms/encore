@@ -1,7 +1,3 @@
-// Full-screen album artwork mode (Feature B).
-// Spotify's design rules: the cover must not be cropped, blurred or covered, and Spotify must be credited.
-// So the whole cover is shown as large as the screen height allows, the space beside it is filled with a
-// gradient of colours sampled from the cover's left and right edges, and the Spotify logo sits in a corner.
 import { $, makeCanvas, spotifyLink } from "../util.js";
 import { crossfader, noTrackMessage } from "./nowplaying.js";
 
@@ -9,9 +5,6 @@ export function createArtMode({ onAccent } = {}) {
   const root = document.documentElement;
   const a = $("stageArtA"), b = $("stageArtB"), fill = $("artFill"), msg = $("stageMsg"), logo = $("stageLogo");
 
-  // Reads the average colour of a 2-pixel-wide strip at each side of a 16×16 copy of the cover.
-  // This works because Spotify's image server sends "Access-Control-Allow-Origin: *" (checked 2026-11-18).
-  // Resolves once the colours are set (or reset), so the cover can come in after the colour.
   const sampleEdges = (url, isCurrent) => new Promise(done => {
     const img = new Image();
     img.crossOrigin = "anonymous";
@@ -24,14 +17,13 @@ export function createArtMode({ onAccent } = {}) {
           const d = g.getImageData(x, 0, 2, 16).data;
           let r = 0, gr = 0, bl = 0;
           for (let i = 0; i < d.length; i += 4) { r += d[i]; gr += d[i + 1]; bl += d[i + 2]; }
-          const n = d.length / 4, k = 0.8;   // slightly darker than the edge so the cover stands out
+          const n = d.length / 4, k = 0.8;
           return `rgb(${Math.round(r / n * k)},${Math.round(gr / n * k)},${Math.round(bl / n * k)})`;
         };
-        // On the page root, so the Lyrics screen can use the same colours as its background.
         root.style.setProperty("--fill-l", avg(0));
         root.style.setProperty("--fill-r", avg(14));
         onAccent && onAccent(accentFrom(g.getImageData(0, 0, 16, 16).data));
-      } catch { resetFill(); }                // canvas refused to read the pixels: plain black is fine
+      } catch { resetFill(); }
       done();
     };
     img.onerror = () => { if (isCurrent()) resetFill(); done(); };
@@ -42,13 +34,11 @@ export function createArtMode({ onAccent } = {}) {
     onAccent && onAccent(null);
   }
 
-  // Accent colour (feature 3): the most vivid colour on the cover, made light enough to read on the dark widget.
-  // Returns null when the cover is basically black/white/grey (→ the caller falls back to Spotify green).
   function accentFrom(px) {
     let best = null, bestScore = 0;
     for (let i = 0; i < px.length; i += 4) {
       const [h, s, l] = rgbToHsl(px[i], px[i + 1], px[i + 2]);
-      const score = s * (1 - Math.abs(l - 0.5) * 1.6);       // vivid, not too dark or too light
+      const score = s * (1 - Math.abs(l - 0.5) * 1.6);
       if (score > bestScore) { bestScore = score; best = [h, s, l]; }
     }
     if (!best || best[1] < 0.25 || bestScore < 0.12) return null;
@@ -64,14 +54,11 @@ export function createArtMode({ onAccent } = {}) {
     return [h / 6, s, l];
   }
 
-  // Colour first: the background starts fading to the new cover's colours, and the cover follows 180 ms later.
-  // The old cover stays on screen until the new one is decoded, so there is never a blank frame.
   const show = crossfader(a, b, {
     prepare: sampleEdges, delay: 180, delayFirst: true,
     onHasImage: has => { if (!has) resetFill(); },
   });
 
-  /** Called whenever the playing item changes. track = normalized track from playback.js, or null. */
   function update(track, connected) {
     show(track ? track.image : null);
     msg.textContent = noTrackMessage(track, connected, "Connect Spotify to show album artwork here.");

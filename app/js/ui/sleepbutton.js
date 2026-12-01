@@ -1,6 +1,3 @@
-// The moon button in the Spotify screen's top bar and its menu: Off, 15, 30, 45, 60 minutes.
-// While a timer runs, the button shows the minutes left ("28 min") in the accent colour.
-// The timer itself lives in js/sleep.js; this file only draws and reacts to taps.
 import { CHOICES } from "../sleep.js";
 
 import { $, el } from "../util.js";
@@ -15,7 +12,7 @@ export function createSleepButton(timer) {
     left.textContent = on ? `${min} min` : "";
     btn.setAttribute("aria-label", on ? `Sleep timer: ${min} minutes left` : "Sleep timer: off");
     clearInterval(tick);
-    if (on) tick = setInterval(render, 15000);       // the label only shows whole minutes
+    if (on) tick = setInterval(render, 15000);
     if (!menu.hidden) fillMenu();
   }
 
@@ -41,7 +38,6 @@ export function createSleepButton(timer) {
 
   btn.addEventListener("click", e => { e.stopPropagation(); if (menu.hidden) openMenu(); else closeMenu(); });
   menu.addEventListener("click", e => e.stopPropagation());
-  // A tap anywhere else in the Spotify screen closes the menu.
   $("library").addEventListener("click", () => closeMenu());
   document.addEventListener("keydown", e => { if (e.key === "Escape") closeMenu(); });
 

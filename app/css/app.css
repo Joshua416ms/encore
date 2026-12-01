@@ -1,8 +1,3 @@
-/* Encore — a full-screen photo frame with a Spotify widget.
-   Layers (back to front): photos (.backdrop) → corner slots holding the clock and the widget → nav/gear → modal/sheet.
-   Deliberately dark-only: an ambient display that sits over photographs. */
-/* Track change, colour first: registering the cover-edge colours as <color> lets the gradients that use them
-   fade (.7s) to the new song's colours. Older Safari without @property simply snaps, which is fine. */
 @property --fill-l{syntax:'<color>';inherits:true;initial-value:#000}
 @property --fill-r{syntax:'<color>';inherits:true;initial-value:#000}
 :root{
@@ -13,24 +8,22 @@
   --fg-4:rgba(245,245,247,.24);
   --hair:rgba(255,255,255,.14);
   --glass-strong:rgba(22,22,26,.86);
-  --accent:#1ed760;             /* Spotify green, used sparingly (progress, active shuffle/repeat) */
+  --accent:#1ed760;
   --danger:#ff6b5e;
-  --sand:#E4D2B4;                /* settings sheet accent: switches, sliders, selected buttons */
-  /* One font family everywhere (the iPad's own SF Pro). Hierarchy comes from size, weight and brightness:
-     title (fg, 600) > artist (fg-2, 500) > album (fg-3, 400, smaller) > date (fg-3, 400, small). */
+  --sand:#E4D2B4;
   --sans:-apple-system,BlinkMacSystemFont,"SF Pro Display","Helvetica Neue",system-ui,sans-serif;
   --ease:cubic-bezier(.22,.61,.36,1);
-  --out:cubic-bezier(.16,1,.3,1);   /* things arriving */
-  --in:cubic-bezier(.4,0,1,1);      /* things leaving (shorter) */
-  --give:cubic-bezier(.34,1.25,.64,1); /* switch knob only: a small overshoot */
-  --edge:20px;                  /* safe margin from the screen edge */
+  --out:cubic-bezier(.16,1,.3,1);
+  --in:cubic-bezier(.4,0,1,1);
+  --give:cubic-bezier(.34,1.25,.64,1);
+  --edge:20px;
   --wall-fade:2s;
   --wall-dim:0;
-  --fg-size:.92;      /* photo size: share of the screen the whole photo may use */
-  --bg-blur:48px;     /* blurred background */
+  --fg-size:.92;
+  --bg-blur:48px;
   --bg-dim:.35;
   --vignette:.5;
-  --art-margin:9vmin; /* album-art mode spacing around the cover */
+  --art-margin:9vmin;
   --clock-scale:1;
   color-scheme:dark;
 }
@@ -39,8 +32,6 @@
 
 *{box-sizing:border-box}
 html,body{height:100%}
-/* touch-action:none lets our own code read horizontal swipes instead of the browser scrolling or going "back".
-   Scrollable panels (settings, pop-up) opt back in to vertical scrolling. */
 body{margin:0;background:var(--bg);color:var(--fg);font-family:var(--sans);overflow:hidden;touch-action:none;
   -webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
 .sheet,.modal{touch-action:pan-y}
@@ -50,32 +41,22 @@ svg.stroke{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;s
 svg.fill{fill:currentColor}
 :focus-visible{outline:2px solid var(--fg);outline-offset:3px}
 
-/* ---------- Layer 1: photos ---------- */
 .backdrop{position:fixed;inset:0;overflow:hidden;z-index:0;
   background:radial-gradient(90% 120% at 18% 30%,#23252c 0%,#121318 55%,var(--bg) 100%)}
-/* A slide fades as one unit, so the photo and its blurred background always change together. */
 .wp-slide{position:absolute;inset:0;opacity:0;transition:opacity var(--wall-fade) ease-in-out;--ar:1.5}
 .wp-slide.on{opacity:1}
-/* Background: the photo's small thumbnail, scaled to cover the screen and blurred. Oversized (inset -8%) so the
-   blur's soft edges fall off-screen. A 360 px thumbnail looks identical once blurred and costs far less memory. */
 .wp-bg{position:absolute;inset:-8%;width:116%;height:116%;max-width:none;object-fit:cover;
   filter:blur(var(--bg-blur)) saturate(1.15)}
-/* Already blurred by wallpapers/engine.js (bake), so no live filter: a moving CSS blur is redrawn every frame. */
 .wp-bg.baked{filter:none}
-/* Darkening + vignette over the background only (the sharp photo sits above it) */
 .wp-shade{position:absolute;inset:0;background:
   radial-gradient(ellipse at center,rgba(0,0,0,0) 30%,rgba(0,0,0,var(--vignette)) 100%),
   rgba(0,0,0,var(--bg-dim))}
-/* Foreground: the WHOLE photo, never cropped or stretched. Its box has the photo's own aspect ratio (--ar, stored at
-   import) and is as large as fits inside --fg-size of the screen, so it can cast a soft shadow onto the background.
-   object-fit:contain is a second safety net against distortion. */
 .wp-fg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);max-width:none;
   aspect-ratio:var(--ar);
   width:min(calc(100vw * var(--fg-size)),calc(100vh * var(--fg-size) * var(--ar)));
-  width:min(calc(100dvw * var(--fg-size)),calc(100dvh * var(--fg-size) * var(--ar)));  /* visible area, where supported */
+  width:min(calc(100dvw * var(--fg-size)),calc(100dvh * var(--fg-size) * var(--ar)));
   height:auto;
   object-fit:contain;box-shadow:0 18px 60px rgba(0,0,0,.45),0 4px 14px rgba(0,0,0,.25)}
-/* Background extension off: plain black around the photo */
 .backdrop.no-extend .wp-bg,.backdrop.no-extend .wp-shade{display:none}
 .backdrop.no-extend .wp-fg{box-shadow:none}
 .scrim{position:absolute;inset:0;pointer-events:none;background:rgba(0,0,0,var(--wall-dim))}
@@ -86,45 +67,33 @@ svg.fill{fill:currentColor}
 .empty-hint h1{margin:0;font-size:24px;font-weight:650;letter-spacing:-.02em}
 .empty-hint p{color:var(--fg-2);line-height:1.5;margin:10px 0 18px}
 
-/* ---------- Layer 2: corner slots ---------- */
 .slot{position:fixed;z-index:2;display:flex;flex-direction:column;gap:14px;pointer-events:none;max-width:calc(100% - 2 * var(--edge))}
 .slot > *{pointer-events:auto}
 .slot[data-corner^="t"]{top:calc(env(safe-area-inset-top,0px) + var(--edge))}
-/* Bottom corners sit above the mode dots (36 px row) so a wide widget can never cover them */
 .slot[data-corner^="b"]{bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge) + 28px);justify-content:flex-end}
 .slot[data-corner$="l"]{left:max(var(--edge),calc(env(safe-area-inset-left,0px) + var(--edge)));align-items:flex-start}
 .slot[data-corner$="r"]{right:max(var(--edge),calc(env(safe-area-inset-right,0px) + var(--edge)));align-items:flex-end}
 
-/* clock */
 .clock-block{text-shadow:0 1px 12px rgba(0,0,0,.45);pointer-events:none}
 .slot[data-corner$="r"] .clock-block{text-align:right}
 .clock{font-weight:600;font-size:calc(30px * var(--clock-scale));letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
 .today{margin-top:calc(5px * var(--clock-scale));font-weight:400;font-size:calc(13px * var(--clock-scale));color:var(--fg-3);letter-spacing:.01em}
-/* Over a bright part of the photo, a shadow isn't enough: give the clock the widget's frosted-glass backing. */
 .clock-block{transition:background .6s var(--ease),padding .3s var(--ease);border-radius:14px}
-/* Solid backing, not a backdrop blur: the photo behind keeps moving, and a live blur over it would be redone on every
-   frame (battery). A little darker than the old frosted glass to stay as readable. */
 .clock-block.on-bright{padding:10px 14px;background:rgba(12,14,13,.6)}
 .clock-block.on-bright .today{color:var(--fg-2)}
 
-/* ---------- Spotify widget ----------
-   Every size comes from a variable that ui/layout.js sets (fixed sizes × the − / + scale, plus your settings):
-   --w-width, --w-pad, --w-blur, --w-tint, --art, --art-radius, --t (text scale). */
 .widget{
   --w-width:400px; --w-pad:14px; --w-blur:24px; --w-tint:.42;
   --art:112px; --art-radius:8px; --t:1; --s:1; --gap:calc(14px * var(--s));
   width:var(--w-width);max-width:calc(100vw - 2 * var(--edge));
   padding:var(--w-pad);border-radius:calc(22px * var(--s));
-  /* Solid tint, no backdrop blur (battery: the photo behind it moves, so a live blur is redone every frame).
-     +.18 makes up for the readability the blur used to add; "Background darkness" still works as before. */
   background:rgba(12,14,13,min(.95,calc(var(--w-tint) + .18)));border:1px solid var(--hair);
   box-shadow:0 18px 50px -18px rgba(0,0,0,.55),0 2px 10px rgba(0,0,0,.18);
   display:grid;column-gap:var(--gap);row-gap:8px;align-content:start;
   grid-template-columns:var(--art) minmax(0,1fr);
-  grid-template-rows:auto auto 1fr auto auto;   /* the progress row stretches, so progress + controls sit together at the bottom */
+  grid-template-rows:auto auto 1fr auto auto;
   grid-template-areas:"art head" "art meta" "art prog" "art ctl" "status status";
   transition:background .6s var(--ease),transform .2s var(--ease),box-shadow .2s var(--ease)}
-/* Artwork too big for a side-by-side layout → artwork on top */
 .widget.stacked{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
   grid-template-areas:"art" "head" "meta" "prog" "ctl" "status"}
 .widget.no-art{grid-template-columns:minmax(0,1fr);grid-template-rows:auto;
@@ -132,23 +101,21 @@ svg.fill{fill:currentColor}
 .widget.no-art .w-art,.widget.no-info .w-meta,.widget.no-info .w-device,
 .widget.no-controls .w-controls,.widget.no-progress .w-progress,.widget.no-extras .ctl.extra,
 .widget.no-album .album{display:none}
-/* ---------- dock: widget + −/+ buttons, placed anywhere (ui/layout.js sets transform: translate3d(x, y)) ---------- */
 .safe-area{position:fixed;visibility:hidden;pointer-events:none;
   top:calc(env(safe-area-inset-top,0px) + var(--edge));
   left:max(var(--edge),calc(env(safe-area-inset-left,0px) + var(--edge)));
   right:max(var(--edge),calc(env(safe-area-inset-right,0px) + var(--edge)));
-  bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge) + 28px)}      /* 28 px keeps clear of the mode dots */
+  bottom:calc(env(safe-area-inset-bottom,0px) + var(--edge) + 28px)}
 .dock{position:fixed;left:0;top:0;z-index:2;display:flex;flex-direction:column;align-items:flex-end;gap:10px;
   opacity:0;transition:transform .45s var(--ease),opacity .5s var(--ease);will-change:transform;
-  -webkit-touch-callout:none}                                             /* no iOS long-press callout */
+  -webkit-touch-callout:none}
 .dock.placed{opacity:1}
-.dock.above{flex-direction:column-reverse}       /* lower half of the screen: −/+ buttons above the widget */
-.dock.left{align-items:flex-start}               /* left half: −/+ buttons on the left */
-.dock.no-anim{transition:opacity .5s var(--ease)} /* follow the finger instantly, no easing lag */
+.dock.above{flex-direction:column-reverse}
+.dock.left{align-items:flex-start}
+.dock.no-anim{transition:opacity .5s var(--ease)}
 .widget img{-webkit-user-drag:none}
 .dock.lifted .widget{transform:scale(1.03);box-shadow:0 30px 70px -14px rgba(0,0,0,.75),0 4px 14px rgba(0,0,0,.3);cursor:grabbing}
 body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
-/* Smooth +/− resizing (only while resizing, so slider drags stay instant) */
 .widget.resizing,.widget.resizing *{transition:width .3s var(--ease),height .3s var(--ease),padding .3s var(--ease),
   font-size .3s var(--ease),gap .3s var(--ease),border-radius .3s var(--ease)!important}
 .widget.disconnected > :not(.w-head):not(.w-connect){display:none}
@@ -157,7 +124,6 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .w-art{grid-area:art;position:relative;width:var(--art);height:var(--art);max-width:100%;border-radius:var(--art-radius);overflow:hidden;
   background:rgba(255,255,255,.06);box-shadow:0 8px 24px rgba(0,0,0,.35);align-self:start}
 .widget.stacked .w-art{justify-self:center}
-/* Spotify design rules: artwork is never cropped, blurred, zoomed or covered */
 .art-layer{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;transition:opacity .8s var(--ease)}
 .art-layer.on{opacity:1}
 .art-empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--fg-4)}
@@ -166,26 +132,23 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 
 .w-head{grid-area:head;display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
 .w-logo{display:block;flex:none;padding:2px 0}
-.w-logo img{display:block;width:max(70px,calc(70px * var(--s)));height:auto}  /* full logo, never below Spotify's 70 px minimum */
+.w-logo img{display:block;width:max(70px,calc(70px * var(--s)));height:auto}
 .w-device{min-width:0;font-size:calc(11px * var(--t));font-weight:500;color:var(--fg-3);
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 .w-meta{grid-area:meta;min-width:0;cursor:pointer;transition:opacity .4s var(--ease)}
-.w-meta.swap{opacity:0;transition-duration:.18s}   /* old text out fast; new text fades in over .4s */
+.w-meta.swap{opacity:0;transition-duration:.18s}
 .title{margin:0;font-weight:600;font-size:calc(16px * var(--t));line-height:1.2;letter-spacing:-.01em;
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .artist{margin:3px 0 0;font-weight:500;font-size:calc(13.5px * var(--t));color:var(--fg-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .album{margin:2px 0 0;font-weight:400;font-size:calc(11px * var(--t));color:var(--fg-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .album:empty{display:none}
-/* Spotify rule: truncated metadata must be viewable — tapping shows the full text */
 .w-meta.full .title{-webkit-line-clamp:unset;display:block}
 .w-meta.full .artist,.w-meta.full .album{white-space:normal}
 
 .w-progress{grid-area:prog;min-width:0;align-self:end}
 .bar{position:relative;height:calc(18px * var(--s));display:flex;align-items:center;cursor:pointer;touch-action:none}
 .bar-track{position:relative;width:100%;height:calc(4px * var(--s));border-radius:2px;background:var(--fg-4);overflow:hidden;transition:height .2s}
-/* Fill and knob move with transform only (progressclock.js): the fill is full width and slides in from the left;
-   the knob sits at the right end of a full-width rail that slides the same way. No layout work per frame. */
 .bar-fill{position:absolute;inset:0;background:var(--accent);border-radius:2px;transform:translateX(-100%)}
 .bar-rail{position:absolute;inset:0;pointer-events:none;transform:translateX(-100%)}
 .bar-knob{position:absolute;top:50%;left:100%;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;background:#fff;
@@ -196,7 +159,6 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .times{display:flex;justify-content:space-between;font-size:calc(11px * var(--s));font-weight:500;color:var(--fg-3);font-variant-numeric:tabular-nums}
 
 .w-controls{grid-area:ctl;display:flex;align-items:center;justify-content:space-between;gap:4px;align-self:end;min-width:0}
-/* Buttons scale with the widget but never shrink below 36 px, so they stay easy to tap */
 .ctl{position:relative;flex:none;width:max(36px,calc(40px * var(--s)));height:max(36px,calc(40px * var(--s)));border:0;border-radius:50%;background:none;
   display:grid;place-items:center;cursor:pointer;color:var(--fg);transition:transform .15s,background .2s,color .2s,opacity .2s}
 .ctl svg{width:calc(24px * var(--s));height:calc(24px * var(--s))}
@@ -207,8 +169,6 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .ctl .one{position:absolute;top:8px;right:7px;font-size:8px;font-weight:800;display:none}
 .ctl.repeat-one .one{display:block}
 .ctl.play{width:max(40px,calc(44px * var(--s)));height:max(40px,calc(44px * var(--s)));background:#fff;color:#0b0b0d}
-/* Play/pause glyph: two shapes that morph between a triangle (in two halves) and two bars via clip-path.
-   The glyph box is the height of the old icon's shapes (14/24 of the old 22px SVG), so it looks the same size. */
 .ctl.play .glyph{position:relative;display:block;width:calc(13px * var(--s));height:calc(13px * var(--s))}
 .ctl.play .glyph i{position:absolute;inset:0;background:currentColor;
   transition:clip-path .24s var(--out),-webkit-clip-path .24s var(--out)}
@@ -223,7 +183,6 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .w-connect{grid-area:connect;display:flex;flex-direction:column;align-items:flex-start;gap:10px}
 .w-connect p{margin:0;font-size:13px;color:var(--fg-2);line-height:1.4}
 
-/* ---------- photo nav + gear (shown after a tap) ---------- */
 .nav,.gear{position:fixed;z-index:3;width:44px;height:44px;border-radius:50%;border:1px solid var(--hair);
   background:rgba(16,16,20,.45);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
   display:grid;place-items:center;cursor:pointer;opacity:0;pointer-events:none;transition:opacity .4s}
@@ -231,13 +190,10 @@ body:not(.mode-photos) .dock{opacity:0;pointer-events:none}
 .nav{top:50%;margin-top:-22px}
 .nav.prev{left:max(12px,calc(env(safe-area-inset-left,0px) + 12px))}
 .nav.next{right:max(12px,calc(env(safe-area-inset-right,0px) + 12px))}
-/* z-index 7: above the full-screen album art, lyrics and clock screens (3-4), so Settings works from every screen */
-/* Hidden (opacity 0) buttons drop their backdrop blur, so it isn't kept alive over the moving photo. */
 body:not(.ui) .nav,body:not(.ui) .gear,body:not(.ui) .w-size button{-webkit-backdrop-filter:none;backdrop-filter:none}
 .gear{left:50%;margin-left:-22px;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:7}
 body.ui .gear,body.ui.has-photos.mode-photos .nav{opacity:1;pointer-events:auto}
 
-/* ---------- widget size buttons (Feature A) ---------- */
 .w-size{display:flex;gap:8px;opacity:0;pointer-events:none;transition:opacity .4s}
 .w-size button{width:40px;height:40px;border-radius:50%;border:1px solid var(--hair);background:rgba(16,16,20,.5);
   -webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);display:grid;place-items:center;cursor:pointer}
@@ -245,18 +201,8 @@ body.ui .gear,body.ui.has-photos.mode-photos .nav{opacity:1;pointer-events:auto}
 .w-size button:disabled{opacity:.35;cursor:default}
 body.ui.mode-photos .w-size:not(.off){opacity:1;pointer-events:auto}
 
-/* ---------- display modes ----------
-   <body class="mode-photos | mode-artwork | mode-player | mode-lyrics | mode-clock"> decides which screen is visible.
-   A swap is a text hand-off. modes.js marks the screen you just left .leaving and the new one .entering.
-   - Backgrounds: the leaving screen stays on top and its background fades out (0.4 s screen to screen, 0.6 s to Photos).
-     Between two screens (body.screen-swap) the new one is already fully there underneath, so the photo never flashes
-     through; coming from Photos it fades in.
-   - Content (a screen's direct children; .art-fill is background): the old words go first, fast (0.15 s), then the
-     new ones fade and rise in, so the new screen's text never sits on top of the old screen.
-   - Covers (.art-covers, .pl-art) only fade, never move: handoff.js measures them right after the swap.
-   Every other screen is hidden at once, so a quick run of swipes never shows a screen you swiped past. */
 .art-stage,.player-stage,.clock-stage,.lyrics-stage{position:fixed;inset:0;z-index:3;opacity:0;visibility:hidden;
-  transition:none}   /* "none" also cuts short a fade still running on a screen you swiped past */
+  transition:none}
 body.mode-artwork .art-stage,body.mode-player .player-stage,body.mode-clock .clock-stage,body.mode-lyrics .lyrics-stage{
   opacity:1;visibility:visible;transition:opacity .6s var(--ease)}
 body.screen-swap.mode-artwork .art-stage,body.screen-swap.mode-player .player-stage,
@@ -281,12 +227,8 @@ body.screen-swap :is(.art-stage,.player-stage,.clock-stage,.lyrics-stage).leavin
 body:not(.mode-photos) .slot,body:not(.mode-photos) .empty-hint,body:not(.mode-photos) .nav{opacity:0;pointer-events:none}
 body:not(.mode-photos) .slot > *{pointer-events:none}
 
-/* Mode 2 — full-screen album artwork. The whole cover is shown (Spotify forbids cropping it); it fills the
-   screen's height, and the remaining space is a gradient of colours sampled from the cover's left and right edges. */
 .art-stage{background:#000;display:grid;place-items:center}
 .art-fill{position:absolute;inset:0;background:linear-gradient(90deg,var(--fill-l,#000),var(--fill-r,#000))}
-/* The cover is square: it takes the screen's shorter side minus --art-margin on each side. --art-margin is in vmin
-   (a percentage of the shorter side), so the spacing adapts to screen size and orientation. Never cropped (contain). */
 .art-covers{position:absolute;inset:0}
 .stage-art{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
   width:calc(min(100vw,100vh) - 2 * var(--art-margin));height:calc(min(100vw,100vh) - 2 * var(--art-margin));
@@ -296,7 +238,6 @@ body:not(.mode-photos) .slot > *{pointer-events:none}
 .art-stage.plain .art-fill{display:none}
 .art-stage.plain .stage-art{box-shadow:none}
 .stage-art.on{opacity:1}
-/* Cover hand-off (handoff.js): the flying copy sits above the screens (4); the real covers hide during the flight. */
 .flight{position:fixed;left:0;top:0;z-index:5;transform-origin:0 0;pointer-events:none;border-radius:8px;object-fit:contain;
   box-shadow:0 24px 70px rgba(0,0,0,.45);will-change:transform}
 body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
@@ -306,9 +247,6 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
   display:block;padding:6px;border-radius:8px}
 .stage-logo img{display:block;width:70px;height:auto;filter:drop-shadow(0 1px 6px rgba(0,0,0,.5))}
 
-/* Player — the whole cover on the left (never cropped, corners of at most 8 px), the song and its controls on the
-   right. The right column is exactly as tall as the cover: song text at the top edge, controls at the bottom edge.
-   Background: the cover's edge colours (--fill-l / --fill-r from artmode.js), darkened, so it changes per song. */
 .player-stage{--pl-pad:9vmin;--cover:min(calc((100dvh - 2 * var(--pl-pad)) * .88),40dvw);
   display:flex;align-items:center;justify-content:center;gap:clamp(32px,5.5vw,88px);
   padding:var(--pl-pad) max(7vw,calc(env(safe-area-inset-right,0px) + 24px)) var(--pl-pad) max(7vw,calc(env(safe-area-inset-left,0px) + 24px));
@@ -324,11 +262,9 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
 .pl-logo img{display:block;width:clamp(70px,7vw,92px);height:auto}
 .pl-meta{margin-top:clamp(14px,2.4vh,28px);cursor:pointer;transition:opacity .4s var(--ease)}
 .pl-meta.swap{opacity:0;transition-duration:.18s}
-/* Title: one line. When it is too long it scrolls right-to-left in a loop (a second copy follows the first, so the
-   loop is seamless), pausing at the start of each pass. --run (distance) and --dur are set by playermode.js. */
 .pl-title{margin:0;font-weight:700;font-size:clamp(28px,3.6vw,52px);line-height:1.12;letter-spacing:-.022em;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
-  padding-left:.6em;margin-left:-.6em}   /* reaches into the column gap, so the left fade never dims a still title */
+  padding-left:.6em;margin-left:-.6em}
 .pl-title-run{display:inline-block}
 .pl-title.scroll{text-overflow:clip;
   -webkit-mask-image:linear-gradient(90deg,transparent,#000 .6em,#000 calc(100% - 1.2em),transparent);
@@ -345,15 +281,12 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
 .pl-meta.full .pl-title-run{display:inline;animation:none}
 .pl-meta.full .pl-title-copy{display:none}
 .pl-meta.full .pl-artist,.pl-meta.full .pl-album{white-space:normal}
-/* The controls row is exactly as wide as the position bar, in five equal columns, so the play button sits under the
-   middle of the bar and shuffle / repeat line up with its ends. Sizes follow the bar's width (cqi = 1% of it). */
 .pl-bottom{display:flex;flex-direction:column;gap:clamp(10px,2vh,22px);container-type:inline-size}
 .pl-progress .bar{height:28px}
 .pl-progress .bar-track{height:5px;border-radius:3px;background:rgba(255,255,255,.2)}
 .pl-progress .bar-fill{background:var(--fg)}
 .pl-progress .bar.drag .bar-track{height:8px}
 .pl-progress .times{margin-top:4px;font-size:clamp(13px,1.15vw,16px);color:var(--fg-3)}
-/* five equal columns, so the centres of all five buttons are evenly spaced even though Play is a different size */
 .pl-controls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:center;justify-items:center;width:100%}
 .pl-controls .ctl{width:clamp(44px,14cqi,80px);height:clamp(44px,14cqi,80px)}
 .pl-controls .ctl svg{width:55%;height:55%}
@@ -364,10 +297,8 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
 .pl-controls .ctl.play .glyph{width:32%;height:32%}
 .pl-status{margin:0;min-height:1.4em;font-size:14px;line-height:1.4;color:var(--fg-2)}
 .pl-status:empty{visibility:hidden}
-/* Nothing playing / not connected: only the message, centred */
 .pl-msg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%)}
 .player-stage:not(.empty) .pl-msg,.player-stage.empty .pl-art,.player-stage.empty .pl-side{display:none}
-/* Portrait: cover on top, the rest below it */
 @media (orientation:portrait){
   .player-stage{--cover:min(calc((100dvw - 2 * max(7vw,24px)) * .88),44dvh);flex-direction:column;gap:clamp(24px,4vh,48px)}
   .pl-side{flex:none;width:var(--cover);max-width:none;height:auto}
@@ -376,13 +307,11 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
   .pl-controls{max-width:none}
 }
 
-/* Mode 3 — clock over the current photo, darkened */
 .clock-stage{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;
   background:rgba(0,0,0,.55);text-shadow:0 2px 24px rgba(0,0,0,.4)}
 .big-time{font-weight:600;font-size:min(26vw,40vh);line-height:.9;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .big-date{font-weight:400;font-size:clamp(16px,2.2vw,24px);color:var(--fg-3);letter-spacing:.01em}
 
-/* ---------- mode dots ---------- */
 .dots{position:fixed;z-index:6;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 8px);
   display:flex;gap:2px;padding:4px 6px;border-radius:14px}
 .dots button{width:28px;height:28px;border:0;background:none;display:grid;place-items:center;cursor:pointer;padding:0}
@@ -390,7 +319,6 @@ body.handoff .stage-art,body.handoff .pl-art{visibility:hidden}
   box-shadow:0 0 4px rgba(0,0,0,.4);transition:background .3s,width .3s}
 .dots button[aria-current="true"]::before{background:rgba(255,255,255,.95);width:16px;border-radius:3px}
 
-/* ---------- connect modal ---------- */
 .modal{position:fixed;inset:0;z-index:12;overflow-y:auto;display:flex;align-items:center;justify-content:center;
   background:rgba(0,0,0,.45);
   padding-block:calc(env(safe-area-inset-top,0px) + 24px) calc(env(safe-area-inset-bottom,0px) + 24px);
@@ -415,7 +343,6 @@ code{font:500 13px ui-monospace,"SF Mono",Menlo,monospace;background:rgba(255,25
 .form-error{color:var(--danger);font-size:14px;margin:10px 0 0}
 .fine{color:var(--fg-3);font-size:13px;margin:18px 0 0}
 
-/* ---------- buttons ---------- */
 a.btn{text-decoration:none}
 .hint a{color:var(--fg-2)}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 20px;border-radius:23px;border:0;
@@ -426,17 +353,15 @@ a.btn{text-decoration:none}
 .btn:disabled{opacity:.5}
 .btnrow{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 
-/* ---------- settings sheet ---------- */
 .sheet{position:fixed;z-index:10;top:0;right:0;bottom:0;width:min(440px,100%);overflow-y:auto;overscroll-behavior:contain;
   background:var(--glass-strong);border-left:1px solid var(--hair);-webkit-backdrop-filter:blur(30px) saturate(1.4);backdrop-filter:blur(30px) saturate(1.4);
   padding:calc(env(safe-area-inset-top,0px) + 18px) max(20px,calc(env(safe-area-inset-right,0px) + 18px)) calc(env(safe-area-inset-bottom,0px) + 32px) 22px;
   transform:translateX(104%);transition:transform .26s var(--in);-webkit-user-select:text;user-select:text}
-.sheet.open{transform:none;transition:transform .44s var(--out)} /* opens slower than it closes */
+.sheet.open{transform:none;transition:transform .44s var(--out)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
 .sheet h2{margin:0;font-size:28px;font-weight:700;letter-spacing:-.02em}
 .done{border:0;background:none;color:var(--sand);font:600 17px var(--sans);padding:8px 0 8px 12px;cursor:pointer}
 
-/* groups: a small uppercase title, then a rounded card of rows separated by hairlines (iOS Settings) */
 .group-title{margin:26px 0 8px 16px;font-size:12px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-3)}
 .group-note{margin:8px 16px 0;font-size:13px;line-height:1.45;color:var(--fg-3)}
 .card{border-radius:14px;background:rgba(255,255,255,.07);padding:0 16px;margin-top:10px}
@@ -456,24 +381,18 @@ a.btn{text-decoration:none}
 .row-btn{flex:1;border:0;background:none;padding:0;min-height:50px;text-align:left;color:var(--sand);font:500 16px var(--sans);cursor:pointer}
 .row-btn.danger{color:var(--danger)}
 
-/* switch: sand when on */
 .switch{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fg-4);position:relative;cursor:pointer;flex:none;margin:0;transition:background .25s var(--ease)}
 .switch::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:14px;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.3);transition:transform .34s var(--give),width .22s var(--out)}
 .switch:checked{background:var(--sand)}
 .switch:checked::after{transform:translateX(20px)}
-/* pressed: the knob stretches toward the far side; when on, it shifts left so its right edge stays put */
 .switch.press::after{width:33px}
 .switch.press:checked::after{transform:translateX(14px)}
 
-/* segmented buttons (instead of drop-downs) */
-/* Inchworm: one sand pill (.ind, placed by ui/settings.js) slides under the selected button,
-   its leading edge first and its trailing edge 70 ms behind. */
 .seg{position:relative;display:flex;flex:none;gap:2px;padding:2px;border-radius:9px;background:rgba(255,255,255,.08)}
 .seg button{position:relative;z-index:1;border:0;background:none;color:var(--fg-2);font:500 14px var(--sans);padding:6px 12px;border-radius:7px;cursor:pointer;transition:color .2s}
 .seg button[aria-checked="true"]{color:#1a1712;font-weight:600}
 .seg .ind{position:absolute;top:2px;bottom:2px;border-radius:7px;background:var(--sand);box-shadow:0 1px 4px rgba(0,0,0,.25)}
 
-/* slider: sand fill up to the thumb (--fill is set by ui/settings.js), round white thumb */
 .row.range input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;margin:0;background:none;cursor:pointer}
 .row.range input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;
   background:linear-gradient(to right,var(--sand) var(--fill,0%),var(--fg-4) var(--fill,0%))}
@@ -483,8 +402,6 @@ a.btn{text-decoration:none}
   background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.4)}
 .row.range input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;background:#fff;border:0;box-shadow:0 1px 6px rgba(0,0,0,.4)}
 
-/* Detents ("Change photo every"): the native range stays on top for touch, keyboard and VoiceOver but is drawn
-   transparent; an overlay (positioned by ui/settings.js) draws the track, ticks and a thumb that glides between stops. */
 .row.range .det{grid-area:input;position:relative}
 .det input[type=range]{position:relative;z-index:1;display:block}
 .row.range .det input[type=range]::-webkit-slider-runnable-track{background:transparent}
@@ -493,10 +410,8 @@ a.btn{text-decoration:none}
 .row.range .det input[type=range]::-moz-range-thumb{background:transparent;box-shadow:none}
 .det-track{position:absolute;left:0;right:0;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--fg-4);overflow:hidden;pointer-events:none}
 .det-fill{position:absolute;inset:0;background:var(--sand);transform-origin:0 50%;transform:scaleX(0)}
-.det-ticks{position:absolute;left:12px;right:12px;top:50%;pointer-events:none}   /* 12px = half the thumb: ticks sit under thumb centres */
+.det-ticks{position:absolute;left:12px;right:12px;top:50%;pointer-events:none}
 .det-ticks i{position:absolute;top:6px;width:2px;height:4px;margin-left:-1px;border-radius:1px;background:var(--fg-4)}
-/* the knob travels the track minus its own width (left: p * (100% - 24px)), lining up with the native thumb. It is
-   only as wide as the knob, so it never sticks out past the track and makes Settings scroll sideways. */
 .det-thumb{position:absolute;left:0;top:50%;width:24px;height:24px;margin-top:-12px;pointer-events:none}
 .det-knob{width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.4)}
 .det-fill{transition:transform .16s var(--out)}
@@ -504,7 +419,6 @@ a.btn{text-decoration:none}
 .row.range output.roll{display:inline-grid;justify-items:end}
 .row.range output.roll > span{grid-area:1/1;white-space:nowrap}
 
-/* collections */
 .collections{display:flex;flex-direction:column}
 .collection{display:flex;align-items:center;gap:12px;min-height:60px}
 .collection + .collection{border-top:1px solid var(--hair)}
@@ -523,7 +437,6 @@ a.btn{text-decoration:none}
 .thumbs button.current{border-color:var(--sand)}
 .thumbs img{width:100%;height:100%;object-fit:cover;display:block}
 
-/* ---------- toast ---------- */
 .toast{position:fixed;z-index:20;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 74px);transform:translateX(-50%);
   background:var(--glass-strong);border:1px solid var(--hair);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);
   padding:10px 18px;border-radius:20px;font-size:14px;font-weight:500;max-width:calc(100% - 32px)}
@@ -533,12 +446,8 @@ a.btn{text-decoration:none}
   *,*::before,*::after{transition-duration:.01ms!important}
 }
 
-/* ======================= Added: lyrics, night mode, pan & zoom, accent ======================= */
-
-/* ---------- accent colour fades when the song changes ---------- */
 .ctl.extra{transition:color 1s var(--ease),transform .15s,opacity .2s}
 
-/* ---------- slow pan & zoom (values per photo from wallpapers/engine.js; never crops — see kenBurns()) ---------- */
 @keyframes kb-fg{
   from{transform:translate(-50%,-50%)}
   to{transform:translate(calc(-50% + var(--kx,0px)),calc(-50% + var(--ky,0px))) scale(var(--ks,1))}}
@@ -548,10 +457,8 @@ a.btn{text-decoration:none}
 .wp-slide.kb .wp-fg{animation:kb-fg 40s ease-in-out infinite alternate}
 .wp-slide.kb .wp-bg{animation:kb-bg 40s ease-in-out infinite alternate}
 
-/* ---------- lyrics mode ---------- */
 .lyrics-stage{background:linear-gradient(135deg,var(--fill-l,#15161a),var(--fill-r,#050506))}
 .lyrics-stage::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.5)}
-/* Songs without lyrics have no Lyrics screen at all: main.js moves you to Album art (see "lyrics availability") */
 .lyrics-view{position:absolute;inset:0 0 72px;overflow:hidden;
   padding-left:max(8vw,calc(env(safe-area-inset-left,0px) + 24px));padding-right:max(8vw,calc(env(safe-area-inset-right,0px) + 24px));
   -webkit-mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent);mask-image:linear-gradient(transparent,#000 16%,#000 80%,transparent)}
@@ -569,10 +476,6 @@ a.btn{text-decoration:none}
 .lyrics-title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--fg-2);font-weight:500}
 .lyrics-credit{flex:none;font-size:12px}
 
-/* ---------- night mode (<html class="night">) ----------
-   Red text and controls, darker photos with a red cast, smaller clocks. The album cover itself is never tinted
-   (Spotify's rules) — only its surroundings get darker. */
-/* --accent is !important here because the album-art accent is set inline on <html>; at night red must win. */
 :root.night{--sand:#ff4a3d;--fg:#ff4a3d;--fg-2:rgba(255,74,61,.78);--fg-3:rgba(255,74,61,.55);--fg-4:rgba(255,74,61,.22);--accent:#ff4a3d !important;--hair:rgba(255,74,61,.18)}
 :root.night body{color:var(--fg)}
 :root.night .scrim{background:rgba(40,0,0,.62)}
@@ -596,9 +499,6 @@ a.btn{text-decoration:none}
 
 @media (prefers-reduced-motion:reduce){ .wp-slide.kb .wp-fg,.wp-slide.kb .wp-bg{animation:none} }
 
-/* ======================= Spotify screen (ui/library.js) =======================
-   Slides down from the top. Left: now playing with large controls. Right: the library, which scrolls on its own.
-   Artwork follows Spotify's design rules: whole, unaltered, corners of at most 8 px. */
 .library{position:fixed;inset:0;z-index:8;display:flex;flex-direction:column;
   background:rgba(10,11,12,.9);-webkit-backdrop-filter:blur(40px) saturate(1.3);backdrop-filter:blur(40px) saturate(1.3);
   padding:calc(env(safe-area-inset-top,0px) + 14px) max(20px,calc(env(safe-area-inset-right,0px) + 20px))
@@ -608,10 +508,6 @@ a.btn{text-decoration:none}
 .library.open{transform:none;visibility:visible;transition:transform .45s var(--ease),visibility 0s}
 body.lib-open .gear{opacity:0;pointer-events:none}
 
-/* ======================= Nightstand sheet (main.js › Nightstand sheet) =======================
-   The real Nightstand in an iframe. Slides up from the bottom (the mirror of the Spotify screen) and covers
-   everything except the sleep screen. :root.ns-up is set by route.js before the first paint when the app reopens
-   on Nightstand, so it is already up, with no slide. Reduce Motion: it fades instead. */
 .ns-frame{position:fixed;inset:0;z-index:30;width:100%;height:100%;border:0;background:#000;
   transform:translateY(102%);visibility:hidden;
   transition:transform .45s var(--ease),visibility 0s linear .45s}
@@ -621,7 +517,6 @@ body.lib-open .gear{opacity:0;pointer-events:none}
   :root.ns-up .ns-frame{opacity:1;transition:opacity .45s var(--ease),visibility 0s}
 }
 .lib-head{position:relative;display:flex;align-items:center;gap:16px;min-height:44px;flex:none}
-/* sleep timer: moon button (shows the minutes left while running) and its menu */
 .lib-sleep{flex:none;height:44px;min-width:44px;padding:0 11px;border-radius:22px;border:1px solid var(--hair);
   background:rgba(255,255,255,.06);color:var(--fg);display:flex;align-items:center;justify-content:center;gap:6px;
   font:inherit;font-size:14px;font-weight:600;font-variant-numeric:tabular-nums;cursor:pointer}
@@ -638,7 +533,6 @@ body.lib-open .gear{opacity:0;pointer-events:none}
 .sleep-menu button[aria-checked="true"]::after{content:"✓"}
 .sleep-menu .ends{padding:6px 14px 4px;font-size:12px;color:var(--fg-3)}
 
-/* sleep screen: black, above everything; a tap brings Encore back */
 .sleep-screen{position:fixed;inset:0;z-index:40;background:#000;opacity:0;visibility:hidden;cursor:pointer;
   transition:opacity 2s ease,visibility 0s linear 2s}
 .sleep-screen.on{opacity:1;visibility:visible;transition:opacity 2s ease,visibility 0s}
@@ -650,7 +544,6 @@ body.lib-open .gear{opacity:0;pointer-events:none}
 .lib-close svg{width:22px;height:22px}
 .lib-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,38%) minmax(0,1fr);gap:clamp(20px,4vw,48px);margin-top:12px}
 
-/* now playing */
 .lib-now{display:flex;flex-direction:column;justify-content:center;gap:16px;min-height:0;min-width:0}
 .lib-art{position:relative;width:min(100%,46vh);aspect-ratio:1;align-self:center;border-radius:8px;overflow:hidden;
   background:rgba(255,255,255,.06);box-shadow:0 18px 50px rgba(0,0,0,.45)}
@@ -670,7 +563,6 @@ body.lib-open .gear{opacity:0;pointer-events:none}
 .lib-volume input{flex:1;accent-color:var(--fg)}
 .lib-volume.disabled{opacity:.4}
 
-/* library */
 .lib-scroll{min-height:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;
   padding-bottom:24px;-webkit-mask-image:linear-gradient(#000 92%,transparent);mask-image:linear-gradient(#000 92%,transparent)}
 .lib-section{margin-bottom:28px}
@@ -707,10 +599,8 @@ button.lib-row:active,.lib-row.picked{background:rgba(255,255,255,.08)}
 .lib-play{height:52px;padding:0 34px;border-radius:26px;font-size:17px}
 .lib-reconnect{padding:16px;border-radius:14px;border:1px solid var(--hair);background:rgba(255,255,255,.05);margin-bottom:24px}
 .lib-reconnect p{margin:0 0 12px;color:var(--fg-2);font-size:14px;line-height:1.5}
-/* a small handle at the bottom: "this panel closes upwards" */
 .lib-grab{flex:none;width:44px;height:5px;border-radius:3px;background:var(--fg-4);margin:10px auto 0}
 
-/* Portrait / narrow screens: now playing becomes a compact row above the library */
 @media (max-width:820px), (orientation:portrait){
   .lib-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
   .lib-now{display:grid;grid-template-columns:96px minmax(0,1fr);grid-template-areas:"art meta" "prog prog" "ctl ctl" "vol vol";gap:10px 16px}

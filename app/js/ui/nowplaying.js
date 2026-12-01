@@ -1,4 +1,3 @@
-// Renders the Now Playing screen from the playback state and wires its controls.
 import { createMover, slideFill } from "./progressclock.js";
 
 import { $, spotifyLink } from "../util.js";
@@ -9,11 +8,6 @@ export function formatTime(ms) {
   return h ? `${h}:${String(m).padStart(2, "0")}:${ss}` : `${m}:${ss}`;
 }
 
-/** Two stacked <img> layers; the new image is fully decoded before it fades in, so there is never a blank frame.
- *  onHasImage(bool): called when a cover is shown or cleared.
- *  prepare(url, isCurrent): awaited together with the decode (Album art samples the cover's colours there).
- *  delay (ms): wait this long after decoding before the fade starts, so the colour leads; only between songs
- *  unless delayFirst. */
 export function crossfader(a, b, { onHasImage, prepare, delay = 0, delayFirst = false } = {}) {
   let front = a, current = undefined, ticket = 0;
   return async url => {
@@ -28,7 +22,7 @@ export function crossfader(a, b, { onHasImage, prepare, delay = 0, delayFirst = 
     const back = front === a ? b : a;
     back.src = url;
     await Promise.all([
-      back.decode().catch(() => { /* still show it once loaded */ }),
+      back.decode().catch(() => {  }),
       prepare && prepare(url, () => mine === ticket),
     ]);
     if (mine !== ticket) return;
@@ -65,7 +59,6 @@ export function createNowPlaying(playback, opts = {}) {
   let currentTrackId = undefined;
   let premiumBlocked = false;
 
-  /* ---------- controls ---------- */
   const buttons = wireControls({ play: "playBtn", prev: "prevBtn", next: "nextBtn", shuffle: "shuffleBtn", repeat: "repeatBtn" }, playback);
   tapForFullText($("meta"));
 
@@ -73,12 +66,10 @@ export function createNowPlaying(playback, opts = {}) {
   const seek = createSeekBar({ bar: $("bar"), fill: $("barFill"), rail: $("barRail"), elapsed: $("elapsed"), remaining: $("remaining") },
     playback, isLocked, opts.clock);
 
-  /* ---------- render from state ---------- */
   function render(state, err) {
     if (err && err.reason === "PREMIUM_REQUIRED") premiumBlocked = true;
     const t = state && state.track;
 
-    // text, with a soft swap when the song changes
     const id = t ? t.id : null;
     if (id !== currentTrackId) {
       const meta = $("meta");
@@ -94,34 +85,27 @@ export function createNowPlaying(playback, opts = {}) {
       currentTrackId = id;
     }
     art(t ? t.image : null);
-    opts.onTrack && opts.onTrack(t || null);   // lets the full-screen artwork mode follow the current song
-    // "Open Spotify" links back to the exact song/episode (playback.js only passes open.spotify.com links).
+    opts.onTrack && opts.onTrack(t || null);
     $("openSpotify").href = spotifyLink(t);
 
-    // device
     const dev = state && state.device;
     $("deviceName").textContent = dev ? `Playing on ${dev.name}` : "No active device";
     $("device").title = dev ? (DEVICE_LABEL[dev.type] || dev.type) : "";
 
-    // buttons: enabled only when Spotify says the action is allowed
     const restricted = !!(dev && dev.restricted);
     paintControls(buttons, state, premiumBlocked || restricted);
     seek.bar.classList.toggle("locked", !seek.canSeek());
 
-    // status line
     let msg = controlsMessage(err, premiumBlocked, restricted);
     if (!msg && state && !t && dev) msg = `${dev.name} is connected but nothing is queued. Press play or start something in Spotify.`;
     if (!msg && !state) msg = "No Spotify device is active. Start playing in the Spotify app, or pick a device in Settings.";
     $("status").hidden = !msg;
     $("status").textContent = msg;
-    // The bar itself is repainted by the progress clock (main.js wakes it after every update).
   }
 
   return { render, setPremiumBlocked(v) { premiumBlocked = v; }, get premiumBlocked() { return premiumBlocked; } };
 }
 
-/** Problems that affect the playback controls: the error itself (unless it's only "not connected"), else missing
- *  Premium, else a device that can't be controlled. "" when there is none. */
 export function controlsMessage(err, premium, restricted) {
   if (err && err.reason !== "NOT_CONNECTED") return statusMessage(err);
   if (premium) return statusMessage({ reason: "PREMIUM_REQUIRED" });
@@ -129,7 +113,6 @@ export function controlsMessage(err, premium, restricted) {
   return "";
 }
 
-/** Wires play/skip/shuffle/repeat buttons (element ids) to playback; returns the elements for paintControls. */
 export function wireControls(ids, playback) {
   const b = Object.fromEntries(Object.entries(ids).map(([k, id]) => [k, $(id)]));
   b.play.onclick = () => playback.togglePlay();
@@ -140,18 +123,15 @@ export function wireControls(ids, playback) {
   return b;
 }
 
-/** Tapping (or Enter on) the song text shows it in full (Spotify requires truncated metadata to be viewable). */
 export function tapForFullText(meta, { stopPropagation = false } = {}) {
   const toggle = e => { if (stopPropagation) e.stopPropagation(); meta.classList.toggle("full"); };
   meta.addEventListener("click", toggle);
   meta.addEventListener("keydown", e => { if (e.key === "Enter") toggle(e); });
 }
 
-/** What the full-screen modes say when there is no cover to show. */
 export const noTrackMessage = (track, connected, notConnected) =>
   !connected ? notConnected : !track ? "Nothing is playing on Spotify." : "";
 
-/** Shows play/pause, shuffle on/off and the repeat mode on the buttons (the Spotify screen uses only this part). */
 export function paintControlsLook({ play, shuffle, repeat }, state) {
   const playing = !!(state && state.isPlaying);
   play.classList.toggle("playing", playing);
@@ -164,8 +144,6 @@ export function paintControlsLook({ play, shuffle, repeat }, state) {
   repeat.setAttribute("aria-label", `Repeat: ${mode === "track" ? "this song" : mode === "context" ? "on" : "off"}`);
 }
 
-/** Sets the play/skip/shuffle/repeat buttons from the playback state. Shared by the widget and the Player screen:
- *  a button is enabled only when Spotify says the action is allowed. */
 export function paintControls(buttons, state, locked) {
   const { play, prev, next, shuffle, repeat } = buttons;
   const t = state && state.track, d = (state && state.disallows) || {};
@@ -177,9 +155,6 @@ export function paintControls(buttons, state, locked) {
   repeat.disabled = locked || !t || !!(d.toggling_repeat_context && d.toggling_repeat_track);
 }
 
-/** A song-position bar you can tap or drag to seek, with elapsed and remaining time. The shared progress clock
- *  (progressclock.js) repaints it once a second while it's on screen; CSS moves it smoothly in between.
- *  isLocked() = Premium missing. */
 export function createSeekBar({ bar, fill, rail, elapsed, remaining }, playback, isLocked, clock) {
   let dragging = false, dragRatio = 0;
   const move = createMover([[fill, slideFill], [rail, slideFill]]);
@@ -215,7 +190,6 @@ export function createSeekBar({ bar, fill, rail, elapsed, remaining }, playback,
     if (step) { e.preventDefault(); playback.seek(playback.position() + step); }
   });
 
-  /** next = ms until the progress clock's next tick (0 = standing still). */
   function paint(next) {
     const s = playback.state;
     const dur = s && s.track ? s.track.duration : 0;

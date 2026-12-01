@@ -1,13 +1,7 @@
-// Turns image files you pick (e.g. photos downloaded from Cosmos) into wallpaper records:
-//  - hash:    a SHA-256 fingerprint of the file, used to skip duplicates
-//  - display: a copy no larger than the iPad screen (keeps memory use and storage small)
-//  - thumb:   a small preview for the settings grid
-//  - focal:   where the "interesting" part of the picture is, used for smart cropping
-//  - lum:     brightness of each corner, so the widget/clock can stay readable over bright photos
 import { hasImage, addImage, keepStorage } from "./library.js";
 import { makeCanvas } from "../util.js";
 
-const MAX_EDGE = 2732;   // long edge of the largest iPad screen, in pixels
+const MAX_EDGE = 2732;
 const THUMB_EDGE = 360;
 
 export async function hashFile(file) {
@@ -20,7 +14,6 @@ async function decode(file) {
     const bmp = await createImageBitmap(file);
     return { src: bmp, w: bmp.width, h: bmp.height, close: () => bmp.close && bmp.close() };
   } catch {
-    // Fallback for formats createImageBitmap can't read on this browser.
     const url = URL.createObjectURL(file);
     const img = new Image();
     img.src = url;
@@ -40,7 +33,6 @@ async function scaled(img, edge, quality) {
   return { blob: await toBlob(c, quality), w: c.width, h: c.height };
 }
 
-/** Looks at a 64-pixel version of the image to find its subject and how bright each corner is. */
 export function analyse(img) {
   const S = 64, k = S / Math.max(img.w, img.h);
   const w = Math.max(8, Math.round(img.w * k)), h = Math.max(8, Math.round(img.h * k));
@@ -53,7 +45,6 @@ export function analyse(img) {
     lum[i] = (0.2126 * r + 0.7152 * gr + 0.0722 * b) / 255;
     sat[i] = (Math.max(r, gr, b) - Math.min(r, gr, b)) / 255;
   }
-  // Focal point: weighted centre of edges (detail) and colour, with a gentle pull toward the middle.
   let sx = 0, sy = 0, sw = 0;
   for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
     const i = y * w + x;
@@ -65,7 +56,6 @@ export function analyse(img) {
   }
   const clamp = v => Math.min(0.85, Math.max(0.15, v));
   const focal = sw > 0 ? { x: +clamp(sx / sw / w).toFixed(3), y: +clamp(sy / sw / h).toFixed(3) } : { x: 0.5, y: 0.5 };
-  // Average brightness of the four corner regions (each 40% × 40% of the image).
   const region = (x0, y0) => {
     let s = 0, n = 0;
     for (let y = Math.floor(y0 * h); y < Math.floor((y0 + 0.4) * h); y++)
@@ -81,7 +71,6 @@ export async function processFile(file, hash) {
   if (!(file.type || "").startsWith("image/") && !IMAGE_NAME.test(file.name || "")) throw new Error("not-image");
   const img = await decode(file);
   try {
-    // Keep the original when it's already screen-sized and a format every browser shows (best quality).
     const keep = Math.max(img.w, img.h) <= MAX_EDGE && /^image\/(jpeg|png|webp)$/.test(file.type);
     const display = keep ? { blob: file, w: img.w, h: img.h } : await scaled(img, MAX_EDGE, 0.9);
     const thumb = await scaled(img, THUMB_EDGE, 0.8);
@@ -92,7 +81,6 @@ export async function processFile(file, hash) {
   }
 }
 
-/** Imports files one at a time (keeps memory low on iPad). Reports progress after each file. */
 export async function importFiles(collectionId, files, onProgress) {
   const r = { total: files.length, done: 0, added: 0, duplicates: 0, failed: 0 };
   await keepStorage();

@@ -1,20 +1,7 @@
-// Spotify sign-in: Authorization Code flow with PKCE.
-// No client secret exists anywhere in this app — PKCE is Spotify's supported flow for apps that can't keep one.
-// Tokens are stored only on this device (localStorage for this site's origin).
-
 import { ls as store } from "../util.js";
 
 const AUTH_URL = "https://accounts.spotify.com/authorize";
 const TOKEN_URL = "https://accounts.spotify.com/api/token";
-// Least privilege: only the permissions Encore actually uses.
-//  user-read-playback-state   -> GET /me/player and /me/player/devices (what's playing, on which device)
-//  user-modify-playback-state -> play, pause, skip, seek, shuffle, repeat, volume, switch device, play a playlist/album
-//  The Spotify screen (swipe down) only READS your library; it never changes it:
-//  playlist-read-private        -> GET /me/playlists (your private playlists)
-//  playlist-read-collaborative  -> GET /me/playlists (collaborative ones) and their songs
-//  user-library-read            -> GET /me/albums (saved albums)
-//  user-read-recently-played    -> GET /me/player/recently-played
-//  user-read-currently-playing  -> GET /me/player/queue (Up next)
 export const SCOPES = [
   "user-read-playback-state",
   "user-modify-playback-state",
@@ -31,8 +18,6 @@ const KEY = {
   state: "encore.spotify.state",
 };
 
-
-/** The exact address Spotify must send you back to. Register this in the Spotify dashboard. */
 export function redirectUri() {
   const u = new URL(location.href);
   u.search = ""; u.hash = "";
@@ -59,7 +44,6 @@ export function canSignIn() {
   return !!(window.isSecureContext && crypto && crypto.subtle);
 }
 
-/** Sends the browser to Spotify's consent page. */
 export async function beginLogin(clientId) {
   const verifier = randomString(64);
   const state = randomString(16);
@@ -99,7 +83,7 @@ async function tokenRequest(params) {
 function save(j, previousRefresh) {
   const t = {
     access: j.access_token,
-    refresh: j.refresh_token || previousRefresh, // Spotify may rotate refresh tokens
+    refresh: j.refresh_token || previousRefresh,
     expires: Date.now() + (j.expires_in - 60) * 1000,
     scope: j.scope || "",
   };
@@ -110,14 +94,9 @@ function load() {
   try { return JSON.parse(store.get(KEY.token) || "null"); } catch { return null; }
 }
 
-/**
- * If the page was opened by Spotify's redirect (?code= or ?error=), finish sign-in.
- * Returns null when this isn't a redirect, {ok:true} on success, or {error} on failure.
- */
 export async function handleRedirect(clientId) {
   const p = new URLSearchParams(location.search);
   if (!p.has("code") && !p.has("error")) return null;
-  // Remove ?code=... from the address bar and history straight away, whatever happens next.
   history.replaceState(null, "", redirectUri());
   if (!clientId) {
     store.del(KEY.state); store.del(KEY.verifier);
@@ -147,7 +126,6 @@ export async function handleRedirect(clientId) {
 }
 
 let refreshing = null;
-/** A valid access token, refreshing it when it has expired (or when force is true). */
 export async function getAccessToken(clientId, force = false) {
   const t = load();
   if (!t) return null;
@@ -159,11 +137,9 @@ export async function getAccessToken(clientId, force = false) {
         return save(j, t.refresh).access;
       } catch (e) {
         if (e.code === "invalid_grant" || e.code === "invalid_client") {
-          // Spotify replaces the refresh token each time it is used. If another tab of Encore refreshed first,
-          // our copy is now outdated — but storage already holds the new one. Use it instead of signing out.
           const latest = load();
           if (latest && latest.refresh !== t.refresh && Date.now() < latest.expires) return latest.access;
-          logout();                                                         // really revoked: sign in again
+          logout();
         }
         throw e;
       } finally {
@@ -175,7 +151,6 @@ export async function getAccessToken(clientId, force = false) {
 }
 
 export const isConnected = () => !!load();
-/** Permissions this device's sign-in is missing (an older sign-in from before the Spotify screen existed). */
 export function missingScopes() {
   const t = load();
   if (!t) return [];

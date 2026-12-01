@@ -3,7 +3,6 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<!-- Content Security Policy: the browser refuses anything not on this list (see docs/SECURITY.md). -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https://i.scdn.co https://*.scdn.co https://*.spotifycdn.com data: blob:; connect-src https://accounts.spotify.com https://api.spotify.com https://lrclib.net; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Encore</title>
@@ -19,9 +18,6 @@
 </head>
 <body>
 
-<!-- ===== Layer 1: full-screen photos (wallpapers/engine.js swaps these two images) ===== -->
-<!-- Each slide = blurred background (from the small thumbnail) + darkening + vignette + the whole, sharp photo.
-     The engine fills the hidden slide, waits until it's decoded, then crossfades the two slides. -->
 <div class="backdrop" id="backdrop" aria-hidden="true">
   <div class="wp-slide" id="wpA">
     <img class="wp-bg" alt="">
@@ -36,7 +32,6 @@
   <div class="scrim"></div>
 </div>
 
-<!-- ===== Mode 2: full-screen album artwork (ui/modes.js). Whole cover, never cropped; sides filled with its colours. ===== -->
 <div class="art-stage" id="artStage" aria-label="Album artwork">
   <div class="art-fill" id="artFill"></div>
   <div class="art-covers">
@@ -44,13 +39,11 @@
     <img class="stage-art" id="stageArtB" alt="">
   </div>
   <p class="stage-msg" id="stageMsg"></p>
-  <!-- Required Spotify attribution; also links to the song on Spotify -->
   <a class="stage-logo" id="stageLogo" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open in Spotify">
     <img src="assets/spotify/Full_Logo_White_RGB.svg" alt="Spotify" width="70" height="19">
   </a>
 </div>
 
-<!-- ===== Player (ui/playermode.js): whole cover on the left; song, position and controls on the right. ===== -->
 <div class="player-stage empty" id="playerStage" aria-label="Player">
   <div class="pl-art">
     <img class="pl-art-layer" id="plArtA" alt="" draggable="false">
@@ -58,7 +51,6 @@
   </div>
   <div class="pl-side">
     <div class="pl-top">
-      <!-- Required Spotify attribution; also links to the song on Spotify -->
       <a class="pl-logo" id="plLogo" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open in Spotify">
         <img src="assets/spotify/Full_Logo_White_RGB.svg" alt="Spotify" width="70" height="19" draggable="false">
       </a>
@@ -100,7 +92,6 @@
   <p class="stage-msg pl-msg" id="plMsg">Connect Spotify to show what's playing here.</p>
 </div>
 
-<!-- ===== Lyrics mode (ui/lyricsmode.js). Only when lyrics are on. With no lyrics, the album-art screen shows instead. ===== -->
 <div class="lyrics-stage" id="lyricsStage" aria-label="Lyrics">
   <div class="lyrics-view" id="lyricsView"><ol class="lyrics-lines" id="lyricsLines"></ol></div>
   <div class="lyrics-foot">
@@ -112,13 +103,11 @@
   </div>
 </div>
 
-<!-- ===== Mode 3: clock display ===== -->
 <div class="clock-stage" id="clockStage" aria-label="Clock">
   <div class="big-time" id="bigTime">10:42</div>
   <div class="big-date" id="bigDate">Wednesday, November 18</div>
 </div>
 
-<!-- Mode dots: show the current mode; tap one to jump to it -->
 <nav class="dots" id="dots" aria-label="Display mode">
   <button type="button" data-mode="photos" aria-label="Photos and music"></button>
   <button type="button" data-mode="artwork" aria-label="Album artwork"></button>
@@ -133,7 +122,6 @@
   <button class="btn" type="button" id="openPhotos">Add photos</button>
 </div>
 
-<!-- ===== Layer 2: four corner slots. ui/layout.js moves the widget and clock into them. ===== -->
 <div class="slot" data-corner="tl"></div>
 <div class="slot" data-corner="tr"></div>
 <div class="slot" data-corner="bl"></div>
@@ -144,11 +132,8 @@
   <div class="today" id="today">Wednesday, November 18</div>
 </div>
 
-<!-- Invisible: marks the usable screen area (edges, iPad safe areas, room for the mode dots).
-     ui/layout.js measures it to know where the widget may go. -->
 <div class="safe-area" id="safeArea" aria-hidden="true"></div>
 
-<!-- ===== Dock: the Spotify widget + its −/+ buttons. Positioned freely by ui/layout.js (press-and-hold to drag). ===== -->
 <div class="dock" id="dock">
 <section class="widget" id="widget" aria-label="Now playing">
   <div class="w-art" id="artWrap">
@@ -159,7 +144,6 @@
     </div>
   </div>
 
-  <!-- Spotify attribution (required): official logo, which also links back to the item on Spotify -->
   <div class="w-head">
     <a class="w-logo" id="openSpotify" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open in Spotify">
       <img src="assets/spotify/Full_Logo_White_RGB.svg" alt="Spotify" width="70" height="19" draggable="false">
@@ -208,7 +192,6 @@
   </div>
 </section>
 
-<!-- Widget size buttons (Feature A): resize the whole widget; appear with a tap -->
 <div class="w-size" id="widgetSize">
   <button type="button" id="widgetSmaller" aria-label="Make the music widget smaller">
     <svg viewBox="0 0 24 24" class="stroke"><path d="M6 12h12"/></svg>
@@ -217,9 +200,8 @@
     <svg viewBox="0 0 24 24" class="stroke"><path d="M12 6v12M6 12h12"/></svg>
   </button>
 </div>
-</div><!-- /dock -->
+</div>
 
-<!-- Photo navigation (appears with a tap) -->
 <button class="nav prev" id="wpPrev" type="button" aria-label="Previous photo">
   <svg viewBox="0 0 24 24" class="stroke"><path d="M15 5l-7 7 7 7"/></svg>
 </button>
@@ -231,15 +213,12 @@
   <svg viewBox="0 0 24 24" class="stroke"><circle cx="12" cy="12" r="3"/><path d="M12 2.8v2.4M12 18.8v2.4M2.8 12h2.4M18.8 12h2.4M5.5 5.5l1.7 1.7M16.8 16.8l1.7 1.7M5.5 18.5l1.7-1.7M16.8 7.2l1.7-1.7"/></svg>
 </button>
 
-<!-- ===== Spotify screen (ui/library.js): swipe DOWN from any screen to open, swipe UP (or the chevron) to close ===== -->
 <section class="library" id="library" aria-label="Spotify" aria-hidden="true">
   <header class="lib-head">
-    <!-- Required Spotify attribution: the full logo (at least 70 px), linking back to Spotify -->
     <a class="lib-logo" id="libLogo" href="https://open.spotify.com/" target="_blank" rel="noopener noreferrer" aria-label="Open in Spotify">
       <img src="assets/spotify/Full_Logo_White_RGB.svg" alt="Spotify" width="90" height="25" draggable="false">
     </a>
     <span class="lib-device" id="libDevice">No active device</span>
-    <!-- Sleep timer (js/sleep.js): music fades and pauses, then Encore goes black and lets the iPad lock -->
     <button class="lib-sleep" id="libSleep" type="button" aria-label="Sleep timer: off" aria-haspopup="menu" aria-expanded="false">
       <svg viewBox="0 0 24 24" class="stroke" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg>
       <span id="libSleepLeft"></span>
@@ -295,7 +274,6 @@
   <div class="lib-grab" aria-hidden="true"></div>
 </section>
 
-<!-- ===== Connect Spotify (pop-up) ===== -->
 <div class="modal" id="connect" hidden>
   <div class="connect-card" role="dialog" aria-modal="true" aria-labelledby="connectTitle">
     <button class="btn ghost tiny close" type="button" id="closeConnect">Close</button>
@@ -319,7 +297,6 @@
   </div>
 </div>
 
-<!-- ===== Settings: one scrolling page of groups (ui/settings.js builds the rows; ui/photos.js the collections) ===== -->
 <aside class="sheet" id="sheet" aria-label="Settings" aria-hidden="true">
   <header class="sheet-head">
     <h2>Settings</h2>
@@ -364,12 +341,9 @@
   <p class="group-note">Disconnect signs Encore out on this iPad only.</p>
 </aside>
 
-<!-- ===== Nightstand sheet: swipe UP slides it up over Encore, swipe DOWN inside it slides it away.
-     Loaded at start, so it lands complete. Encore keeps running underneath. ===== -->
 <iframe class="ns-frame" id="nsFrame" src="nightstand/?embed=1" title="Nightstand" allow="screen-wake-lock; geolocation" aria-hidden="true" tabindex="-1"></iframe>
 
 <div class="toast" id="toast" role="status" hidden></div>
-<!-- Shown when the sleep timer ends. Tap to come back (the music stays paused). -->
 <div class="sleep-screen" id="sleepScreen" aria-hidden="true"></div>
 
 <script type="module" src="js/main.js"></script>

@@ -1,30 +1,26 @@
 (() => {
   const $ = id => document.getElementById(id);
   const root = document.documentElement;
-  // Inside Encore (an iframe at nightstand/?embed=1, Encore's main.js › Nightstand sheet), or on its own (old bookmarks).
-  // Embedded, Encore tells us when the sheet is up ({type:"encore", shown, asleep}); while it's down we rest.
   const embedded = window.parent !== window && new URLSearchParams(location.search).has("embed");
   let shown = !embedded;
 
-  /* ---------- settings ---------- */
   const ACCENTS = [
     ["Amber", "#ffb454"], ["Coral", "#ff7a59"], ["Sky", "#6cc4ff"],
     ["Lilac", "#b9a4ff"], ["Sage", "#9fd3a8"], ["Paper", "#f3eee6"]
   ];
   const DEFAULTS = { h24:false, accent:"#ffb454", units: /^en-US/i.test(navigator.language || "") ? "F" : "C", loc: null };
-  const REMOVED = ["sec", "monday", "night", "from", "to", "interval"];   // settings that no longer exist
+  const REMOVED = ["sec", "monday", "night", "from", "to", "interval"];
   let S = { ...DEFAULTS };
   try { S = { ...DEFAULTS, ...JSON.parse(localStorage.getItem("nightstand") || "{}") }; } catch (e) {}
   const save = () => { try { localStorage.setItem("nightstand", JSON.stringify(S)); } catch (e) {} };
   if (REMOVED.some(k => k in S)) { REMOVED.forEach(k => delete S[k]); save(); }
-  // The photo page is gone: free the photos it kept on this device.
   try { indexedDB.deleteDatabase("nightstand"); } catch (e) {}
 
   const sw = $("swatches"), units = [...$("setUnits").children];
   ACCENTS.forEach(([name, hex], i) => {
     sw.insertAdjacentHTML("beforeend",
       `<input type="radio" name="accent" id="ac${i}" value="${hex}"><label for="ac${i}" title="${name}" aria-label="${name}"></label>`);
-    sw.lastElementChild.style.background = hex;       // CSSOM, not a style="" attribute (CSP)
+    sw.lastElementChild.style.background = hex;
   });
 
   function applySettings() {
@@ -38,7 +34,6 @@
   $("set24").onchange = e => { S.h24 = e.target.checked; save(); applySettings(); };
   sw.onchange = e => { S.accent = e.target.value; save(); applySettings(); };
 
-  /* ---------- clock ---------- */
   const pad = n => String(n).padStart(2, "0");
   function timeParts(d) {
     let h = d.getHours(), ap = "";
@@ -46,7 +41,6 @@
     return { h: S.h24 ? pad(h) : String(h), m: pad(d.getMinutes()), ap };
   }
 
-  // analog ticks + numerals
   const ticks = $("ticks");
   let tk = "";
   for (let i = 0; i < 60; i++) {
@@ -100,15 +94,12 @@
     if (d.getDate() !== lastDay) { lastDay = d.getDate(); renderCalendar(d); }
     if (mn !== lastMin) { lastMin = mn; antiBurnIn(); }
   }
-  // Nudge content a few pixels every minute so nothing sits in one spot all night.
   function antiBurnIn() {
     const r = () => Math.round((Math.random() * 2 - 1) * 8);
     ["bigWrap", "wxWrap", "calWrap"].forEach(id => { $(id).style.transform = `translate(${r()}px,${r()}px)`; });
   }
-  // While the sheet is down, only once a minute (time, date and calendar stay right, so it lands complete).
   function loop() { if (shown || new Date().getSeconds() === 0) tick(); setTimeout(loop, 1000 - (Date.now() % 1000) + 5); }
 
-  /* ---------- pager dots + tap-to-show controls ---------- */
   const pager = $("pager"), dots = [...$("dots").children];
   pager.addEventListener("scroll", () => {
     const i = Math.round(pager.scrollLeft / pager.clientWidth);
@@ -133,7 +124,6 @@
   $("gearBtn").onclick = e => { e.stopPropagation(); openSheet(); };
   $("closeBtn").onclick = closeSheet;
 
-  // Full screen (desktop browsers; a Home Screen app is already full screen)
   const fsEl = document.documentElement;
   const canFS = fsEl.requestFullscreen || fsEl.webkitRequestFullscreen;
   if (canFS && !navigator.standalone) {
@@ -148,13 +138,10 @@
     };
   }
 
-  /* ---------- keep screen awake ----------
-     Follows the shared Keep screen on switch (encore.settings.wakeOn; in both apps' Settings), and also stays on while Encore's sleep
-     timer runs: a locked iPad freezes this page, so the timer could not stop the music. */
   let wake = null, asleep = false, sleepTimer = null;
   const wakeSwitchOn = () => { try { return JSON.parse(localStorage.getItem("encore.settings") || "{}").wakeOn !== false; } catch (e) { return true; } };
   const timerOn = () => embedded
-    ? Number(localStorage.getItem("encore.sleepAt")) > Date.now()   // Encore runs the timer; we only read it
+    ? Number(localStorage.getItem("encore.sleepAt")) > Date.now()
     : !!(sleepTimer && sleepTimer.active());
   const wakeWanted = () => shown && !asleep && (wakeSwitchOn() || timerOn());
   function releaseWake() { if (wake) { wake.release().catch(() => {}); wake = null; } }
@@ -166,9 +153,8 @@
       wake = await navigator.wakeLock.request("screen");
       if (!wakeWanted()) { releaseWake(); return; }
       wake.addEventListener("release", () => { wake = null; });
-    } catch (e) { /* needs a tap first; the next pointerdown tries again */ }
+    } catch (e) {  }
   }
-  // One shared setting with Encore (encore.settings.wakeOn): write it there, keep Encore's other keys, and tell Encore.
   $("setWake").onchange = e => {
     const on = e.target.checked;
     try {
@@ -180,17 +166,13 @@
   };
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { if (!asleep) requestWake(); tick(); } });
 
-  /* ---------- sleep timer (started in Encore's Spotify screen; shared code in ../js/sleep.js) ----------
-     The timer keeps running here. When it ends, the music has already faded and paused; the screen goes black and
-     Nightstand lets go of the screen so the iPad locks. A tap brings Nightstand back. */
-  // Embedded, Encore runs the one timer and shows its own sleep screen over the sheet; it tells us via {asleep}.
   if (!embedded) import("../js/sleep.js").then(m => {
     sleepTimer = m.createSleepTimer({
       onChange: () => requestWake(),
       onSleep() { asleep = true; closeSheet(); $("sleepScreen").classList.add("on"); releaseWake(); },
     });
     requestWake();
-  }).catch(() => { /* no Spotify module (e.g. opened from a file): the timer just isn't available here */ });
+  }).catch(() => {  });
   $("sleepScreen").addEventListener("click", e => {
     e.stopPropagation();
     asleep = false;
@@ -199,7 +181,6 @@
   });
   document.addEventListener("pointerdown", requestWake);
 
-  /* ---------- weather (Open-Meteo, no key needed) ---------- */
   const RAYS = [0,45,90,135,180,225,270,315].map(a => `<line x1="24" y1="10" x2="24" y2="6" transform="rotate(${a} 24 24)"/>`).join("");
   const SUN = `<g class="s"><circle cx="24" cy="24" r="8"/>${RAYS}</g>`;
   const MOON = `<path class="s" d="M29 9a14 14 0 1 0 10 21A12 12 0 0 1 29 9z"/>`;
@@ -264,7 +245,7 @@
     $("wxDays").innerHTML = d.days.map(x =>
       `<div class="wx-d"><span>${x.name}</span>${wxIcon(x.code, 1)}<span class="lo">${T(x.lo, u)}</span>` +
       `<span class="range"><i></i></span><span>${T(x.hi, u)}</span></div>`).join("");
-    [...$("wxDays").querySelectorAll(".range i")].forEach((bar, k) => {   // CSSOM, not style="" (CSP)
+    [...$("wxDays").querySelectorAll(".range i")].forEach((bar, k) => {
       bar.style.left = (d.days[k].lo - lo) / span * 100 + "%"; bar.style.right = (hi - d.days[k].hi) / span * 100 + "%";
     });
 
@@ -279,8 +260,6 @@
     $("wxFoot").textContent = foot;
   }
 
-  // Weather values are inserted into the page as HTML, so force them to be plain numbers / "HH:MM".
-  // If the service ever returned unexpected text, it can't turn into markup or script.
   const num = v => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
   const hhmm = v => { const m = /T(\d{2}:\d{2})/.exec(String(v)); return m ? m[1] : "00:00"; };
 
@@ -359,10 +338,6 @@
     if (document.visibilityState === "visible" && (!WX || Date.now() - WX.fetched > 15 * 60 * 1000)) fetchWeather();
   });
 
-  /* ---------- switching between Nightstand and Encore ----------
-     Swipe DOWN anywhere (not in Settings, not starting at the top/bottom edge where iPadOS has its own gestures)
-     goes back to Encore. In Encore, swiping UP comes here. The Home Screen icon reopens whichever app was used last. */
-  // Embedded, Encore owns standby.app and slides the sheet away when we ask; on its own, go to Encore's page.
   if (!embedded) try { localStorage.setItem("standby.app", "nightstand"); } catch (e) {}
   function toEncore() {
     if (embedded) { parent.postMessage({ type: "nightstand", close: true }, location.origin); return; }
@@ -374,7 +349,7 @@
     const wasShown = shown;
     shown = !!e.data.shown; asleep = !!e.data.asleep;
     if (shown && !wasShown) {
-      tick();                                               // catch up at once
+      tick();
     }
     if (!shown) { closeSheet(); document.body.classList.remove("ui"); }
     requestWake();
@@ -390,13 +365,11 @@
     vs = null;
     if (quick && dy > 60 && dy > Math.abs(dx) * 1.5) toEncore();
   }
-  // Touch events (not pointer events): the horizontal pager scrolls natively, which cancels pointer events.
   document.addEventListener("touchstart", e => { if (e.touches.length === 1) { const t = e.touches[0]; vStart(t.clientX, t.clientY, e.target); } else vs = null; }, { passive: true });
   document.addEventListener("touchend", e => { const t = e.changedTouches[0]; if (t) vEnd(t.clientX, t.clientY); }, { passive: true });
   document.addEventListener("mousedown", e => vStart(e.clientX, e.clientY, e.target));
   document.addEventListener("mouseup", e => vEnd(e.clientX, e.clientY));
 
-  /* ---------- start ---------- */
   applySettings();
   fetchWeather();
   loop();

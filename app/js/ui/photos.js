@@ -1,18 +1,14 @@
-// Photos group of the settings sheet: create collections from picked files, choose which one is shown, browse its photos.
-// Talks to wallpapers/library.js (storage), wallpapers/importer.js (processing) and the engine (display).
 import { listCollections, createCollection, deleteCollection, getImage, images, usage } from "../wallpapers/library.js";
 import { importFiles } from "../wallpapers/importer.js";
 import { $, el, armTwice } from "../util.js";
 
 export function createPhotos({ settings, save, engine, toast, onCollectionChange }) {
-  let urls = [];          // object URLs for thumbnails currently on screen (revoked on re-render to free memory)
+  let urls = [];
   let busy = false;
 
   const track = blob => { const u = URL.createObjectURL(blob); urls.push(u); return u; };
   const releaseAll = () => { urls.forEach(u => URL.revokeObjectURL(u)); urls = []; };
 
-  // Each render takes a "ticket". If a newer render starts while this one waits for the database, this one stops:
-  // otherwise two overlapping renders would both add their thumbnails (found in testing: duplicates).
   let renderTicket = 0;
 
   async function render() {
@@ -77,7 +73,6 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
   async function activate(id) {
     settings.wallCollection = id;
     save();
-    // main.js switches the engine to it.
     onCollectionChange && await onCollectionChange(true);
     render();
   }
@@ -132,7 +127,6 @@ export function createPhotos({ settings, save, engine, toast, onCollectionChange
     render();
   });
 
-  // Labels act as buttons for the hidden file inputs; make them work with the keyboard too.
   document.querySelectorAll('label[for="newCollectionFiles"], label[for="addFiles"]').forEach(l =>
     l.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $(l.htmlFor).click(); } }));
 

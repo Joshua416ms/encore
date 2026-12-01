@@ -1,6 +1,3 @@
-// On-device wallpaper library (IndexedDB). Collections hold images; each image is stored once per
-// collection, keyed by a hash of the original file so re-importing the same picture is skipped.
-
 import { openDb, done, finished } from "../util.js";
 
 const DB_NAME = "encore-wallpapers";
@@ -57,13 +54,10 @@ export async function addImage(collectionId, rec) {
   return key;
 }
 
-/** Keys of all the photos in a collection, in the order they were added. (Hiding photos was removed 2026-11-23:
- *  photos marked hidden before are shown again.) */
 export async function imageKeys(collectionId) {
   return (await images(collectionId)).map(r => r.key);
 }
 
-/** Full records (Blobs are references; their bytes load only when used). */
 export async function images(collectionId) {
   const all = await done((await store("images")).index("byCollection").getAll(IDBKeyRange.only(collectionId)));
   return all.sort((a, b) => a.added - b.added);
@@ -72,7 +66,6 @@ export async function getImage(key) {
   return (await done((await store("images")).get(key))) || null;
 }
 
-/** Ask the browser not to clear this storage when space runs low. */
 export async function keepStorage() {
   try { if (navigator.storage && navigator.storage.persist) return await navigator.storage.persist(); } catch {}
   return false;

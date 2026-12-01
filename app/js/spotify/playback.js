@@ -1,17 +1,10 @@
-// Keeps a local copy of Spotify's playback state in sync and runs the controls.
-// Spotify offers no push updates for the Web API, so this polls (faster while playing, slower when idle,
-// never while the app is hidden) and moves the progress bar locally between polls.
-
 import { spotifyWebUrl } from "../util.js";
 
-const POLL_PLAYING = 3000;        // while a screen shows the song position (Player, Lyrics, Spotify screen)
-const POLL_PLAYING_CALM = 10000;  // while playing but no screen shows it: saves battery and requests.
-                                  // Song changes still show promptly: schedule() polls just after the song should end.
+const POLL_PLAYING = 3000;
+const POLL_PLAYING_CALM = 10000;
 const POLL_IDLE = 8000;
 const POLL_BACKOFF = 15000;
 
-// Only ever link to Spotify's own site. A link built from API data must never be able to become
-// something like "javascript:..." — so we check the address instead of trusting it.
 function safeSpotifyUrl(item) {
   const web = spotifyWebUrl(item);
   if (web) return web;
@@ -34,7 +27,7 @@ function normalize(p) {
       kind: isEpisode ? "episode" : "track",
       title: item.name,
       artists: isEpisode ? (item.show?.name || "") : (item.artists || []).map(a => a.name).join(", "),
-      artist: isEpisode ? "" : ((item.artists || [])[0]?.name || ""),   // main artist only (used for lyrics lookup)
+      artist: isEpisode ? "" : ((item.artists || [])[0]?.name || ""),
       albumName: isEpisode ? "" : (item.album?.name || ""),
       album: isEpisode ? (item.show?.publisher || "") : (item.album?.name || ""),
       image: sorted[0]?.url || null,
@@ -54,10 +47,9 @@ function normalize(p) {
   };
 }
 
-/** wantsFast(): true while a screen shows the song position, so pauses and seeks from other devices show quickly. */
 export function createPlayback(client, onChange, wantsFast = () => true) {
   let state = null;
-  let status = null;     // last SpotifyError, or null when healthy
+  let status = null;
   let syncedAt = 0;
   let timer = null;
   let running = false;
@@ -78,7 +70,7 @@ export function createPlayback(client, onChange, wantsFast = () => true) {
       ms = state && state.isPlaying ? (wantsFast() ? POLL_PLAYING : POLL_PLAYING_CALM) : POLL_IDLE;
       if (state && state.isPlaying && state.track) {
         const left = state.track.duration - position();
-        if (left > 0 && left < ms) ms = Math.max(600, left + 500); // catch the song change promptly
+        if (left > 0 && left < ms) ms = Math.max(600, left + 500);
       }
       if (status && (status.reason === "RATE_LIMITED" || status.reason === "OFFLINE")) ms = POLL_BACKOFF;
     }
@@ -124,7 +116,7 @@ export function createPlayback(client, onChange, wantsFast = () => true) {
       schedule();
       return false;
     }
-    schedule(450); // confirm with Spotify shortly after
+    schedule(450);
     return true;
   }
 
@@ -135,7 +127,6 @@ export function createPlayback(client, onChange, wantsFast = () => true) {
     start() { if (running) return; running = true; sync(); },
     stop() { running = false; clearTimeout(timer); },
     refresh: () => sync(),
-    /** A screen that shows the position just opened: poll now if the last answer is more than 2 s old. */
     hurry() { if (running && !inflight && performance.now() - syncedAt > 2000) sync(); },
 
     togglePlay() {
@@ -143,7 +134,6 @@ export function createPlayback(client, onChange, wantsFast = () => true) {
       return command(() => client.play(), s => { s.isPlaying = true; });
     },
     next: () => command(() => client.next()),
-    // Jump ahead in Up next: one "next" per song, one after the other (Spotify has no "skip to queue item").
     skip: n => command(async () => { for (let i = 0; i < n; i++) await client.next(); }),
     previous: () => command(() => client.previous()),
     seek: ms => command(() => client.seek(ms), s => { s.progress = ms; }),

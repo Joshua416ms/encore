@@ -1,29 +1,18 @@
-// The Spotify screen: a panel that slides down from the top (swipe DOWN from any screen; swipe UP to close).
-//
-//   left  — now playing: cover, title, large controls, progress, volume
-//   right — scrolls: Up next (queue) · Your playlists · Saved albums · Recently played
-//           tapping a playlist/album opens its song list with a big Play button; tapping a song plays from there.
-//
-// Read-only on purpose: Encore never changes your library (no search, no "+ Queue" for now).
-// Spotify only shares the songs of playlists you OWN or COLLABORATE on; others show cover, name and Play only.
-// Every text from Spotify is inserted with textContent (never as HTML), and links/images are checked first.
 import { statusMessage, formatTime, paintControlsLook } from "./nowplaying.js";
 import { createMover, slideFill } from "./progressclock.js";
 
 import { $, el, spotifyLink, spotifyWebUrl } from "../util.js";
-const STALE_MS = 10 * 60 * 1000;   // playlists/albums/history are re-fetched when older than this
-const MAX_PAGES = 4;               // up to 200 songs per playlist/album, 200 playlists/albums
+const STALE_MS = 10 * 60 * 1000;
+const MAX_PAGES = 4;
 
 const NOT_MINE = "Spotify only lets apps list the songs of playlists you made or collaborate on. You can still play this one.";
 const hint = text => el("p", "lib-hint", text);
-// Only Spotify's image servers (the page's Content Security Policy enforces the same list).
 function safeImage(images, want = 300) {
   const list = (images || []).filter(i => {
     try { const u = new URL(i.url); return u.protocol === "https:" && /(^|\.)(scdn\.co|spotifycdn\.com)$/.test(u.hostname); }
     catch { return false; }
   });
   if (!list.length) return null;
-  // The smallest image that is still at least `want` px wide (sharp on Retina, light on memory); else the largest.
   const sorted = [...list].sort((a, b) => (a.width || 0) - (b.width || 0));
   return (sorted.find(i => (i.width || 0) >= want) || sorted[sorted.length - 1]).url;
 }
@@ -45,7 +34,6 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
   let open = false, cache = null, loadedAt = 0, me = null, detailFor = null, volumeTouched = 0;
   const moveBar = createMover([[$("libBarFill"), slideFill]]);
 
-  /* ---------- open / close ---------- */
   function show() {
     if (open) return;
     open = true;
@@ -55,7 +43,7 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     render(playback.state);
     load();
     clock.wake();
-    playback.hurry();   // this screen shows the position: poll often again, starting now
+    playback.hurry();
   }
   function hide() {
     if (!open) return;
@@ -67,9 +55,8 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
   }
   clock.add({ active: () => open, paint: renderProgress });
   $("libClose").addEventListener("click", e => { e.stopPropagation(); hide(); });
-  panel.addEventListener("click", e => e.stopPropagation());   // taps inside don't reach the "show controls" handler
+  panel.addEventListener("click", e => e.stopPropagation());
 
-  /* ---------- now playing (left column) ---------- */
   let lastArt = null;
   function render(state) {
     if (!open) return;
@@ -88,14 +75,12 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
 
     paintControlsLook({ play: $("libPlay"), shuffle: $("libShuffle"), repeat: $("libRepeat") }, state);
 
-    // Volume: some devices (e.g. some speakers, the iPhone app) don't allow it.
     const dev = state && state.device, vol = $("libVolume");
     const canVolume = !!(dev && dev.supportsVolume && dev.volume != null);
     vol.disabled = !canVolume;
     $("libVolumeRow").classList.toggle("disabled", !canVolume);
-    if (canVolume && Date.now() - volumeTouched > 2500) vol.value = dev.volume;  // don't fight your finger
+    if (canVolume && Date.now() - volumeTouched > 2500) vol.value = dev.volume;
   }
-  // Repainted by the shared progress clock (progressclock.js) while this screen is open.
   function renderProgress(next) {
     const s = playback.state, dur = s && s.track ? s.track.duration : 0, pos = playback.position();
     moveBar(pos, dur, next, s && s.track ? s.track.id : null);
@@ -116,10 +101,9 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     volumeTouched = Date.now();
     clearTimeout(volTimer);
     const v = Number(e.target.value);
-    volTimer = setTimeout(() => run(() => playback.setVolume(v)), 250);   // one request after you stop moving
+    volTimer = setTimeout(() => run(() => playback.setVolume(v)), 250);
   });
 
-  /* ---------- library (right column) ---------- */
   async function allPages(fetchPage) {
     const out = [];
     for (let page = 0, offset = 0; page < MAX_PAGES; page++) {
@@ -135,11 +119,11 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
   async function load() {
     const missing = missingScopes();
     $("libReconnect").hidden = !missing.length;
-    if (missing.length) { main.textContent = ""; return; }   // older sign-in: only "now playing" works until you reconnect
+    if (missing.length) { main.textContent = ""; return; }
 
     const fresh = cache && Date.now() - loadedAt < STALE_MS;
     if (!cache) main.replaceChildren(hint("Loading your library…"));
-    else if (!detailFor) renderMain();   // reopened: show what we have at once (lists fold back to 12)
+    else if (!detailFor) renderMain();
     const queueP = client.queue().catch(e => ({ error: e }));
     if (!fresh) {
       const [meR, pl, al, rp] = await Promise.allSettled([
@@ -160,10 +144,9 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
       if (open && !detailFor) renderMain();
     }
     cache.queue = await queueP;
-    renderQueue();   // only Up next changes: "Show all" and the scroll position stay as they are
+    renderQueue();
   }
 
-  // Called when the song changes: Up next has moved on.
   async function refreshQueue() {
     if (!open || !cache) return;
     cache.queue = await client.queue().catch(e => ({ error: e }));
@@ -221,7 +204,6 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
         if (all) items.slice(initial).forEach(i => g.append(card(i, kind)));
         else {
           while (g.children.length > initial) g.lastChild.remove();
-          // Folding up can leave you far below the list: bring its title back into view.
           const head = wrap.parentElement && wrap.parentElement.querySelector("h3");
           if (head && head.getBoundingClientRect().top < scroller.getBoundingClientRect().top) head.scrollIntoView({ block: "start" });
         }
@@ -232,12 +214,11 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     return wrap;
   }
 
-  // Up next: tapping a song jumps to it, like the Spotify app (skip forward once per song before it).
   let queueBox = null, jumping = false;
   function renderQueue() {
     if (!open || detailFor || !queueBox || !cache) return;
     const q = queueBox;
-    q.replaceChildren(q.firstChild);   // keep the title
+    q.replaceChildren(q.firstChild);
     if (!cache.queue) { q.append(hint("Loading…")); return; }
     if (cache.queue.error) { q.append(hint(errorLine(cache.queue.error))); return; }
     const items = (cache.queue.queue || []).filter(Boolean).slice(0, 10);
@@ -265,12 +246,10 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     main.hidden = false;
     main.textContent = "";
 
-    // Up next (filled by renderQueue, which can redo it alone)
     queueBox = section("Up next");
     main.append(queueBox);
     renderQueue();
 
-    // A section shows the error, the empty text, or its items.
     const listSection = (title, items, empty, fill) => {
       const s = section(title);
       if (items.error) s.append(hint(errorLine(items.error)));
@@ -281,7 +260,6 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     listSection("Your playlists", cache.playlists, "No playlists yet.", (s, items) => s.append(grid(items, "playlist")));
     listSection("Saved albums", cache.albums, "No saved albums. Albums you save in Spotify appear here.",
       (s, items) => s.append(grid(items, "album")));
-    // Recently played (the same song can appear several times: show it once)
     const seen = new Set();
     const recent = cache.recent.error ? cache.recent
       : cache.recent.map(i => i && i.track).filter(t => t && t.uri && !seen.has(t.uri) && seen.add(t.uri));
@@ -289,7 +267,6 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
       tracks.forEach(t => s.append(trackRow(t, { onPlay: () => run(() => playback.playItem({ uris: [t.uri] })) }))));
   }
 
-  /* ---------- playlist / album detail ---------- */
   async function openDetail(item, kind) {
     detailFor = item.id;
     main.hidden = true;
@@ -324,7 +301,6 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
     head.append(info);
     detail.append(back, head);
 
-    // Spotify only lists the songs of your own and collaborative playlists.
     const mine = kind === "album" || item.collaborative || (me && item.owner && item.owner.id === me.id);
     if (!mine) {
       detail.append(hint(NOT_MINE));
@@ -338,12 +314,11 @@ export function createLibrary({ client, playback, clock, toast, missingScopes, o
       const raw = kind === "album"
         ? await allPages(o => client.albumTracks(item.id, o))
         : (await allPages(o => client.playlistItems(item.id, o))).map(i => i && (i.item || i.track));
-      if (detailFor !== item.id) return;               // you went back or opened something else meanwhile
+      if (detailFor !== item.id) return;
       list.textContent = "";
       const tracks = raw.filter(t => t && t.uri);
       if (!tracks.length) list.append(hint("This one is empty."));
       tracks.forEach((t, i) => {
-        // Songs stored only on a computer ("local files") can't be started from here.
         const playable = !t.is_local;
         const row = trackRow(t, { index: i + 1, onPlay: playable ? () => run(() => playback.playItem({ contextUri: item.uri, offsetUri: t.uri })) : null });
         if (!playable) row.classList.add("disabled");
